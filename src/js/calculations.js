@@ -47,8 +47,12 @@ export function calculateTotals(data) {
   const totalInvestmentValue = invs.reduce((sum, i) => sum + Number(i.value || 0), 0);
   const investmentGain = totalInvestmentValue - totalInvestedCost;
 
-  // Cash in hand = Contributions + Repayments - Loans Issued - Investments Cost
-  const cashInHand = totalContributions + totalRepayments - totalLent - totalInvestedCost;
+  // One-time investments metrics (principal added to cash in hand)
+  const oneTimeSummary = calculateOneTimeInvestmentsSummary(data);
+  const totalOneTimeInvested = oneTimeSummary.totalInvested;
+
+  // Cash in hand = Contributions + Repayments - Loans Issued - Investments Cost + One-Time Investments Principal
+  const cashInHand = totalContributions + totalRepayments - totalLent - totalInvestedCost + totalOneTimeInvested;
 
   // Detailed loan metrics
   let totalOutstandingLoans = 0;
@@ -72,7 +76,11 @@ export function calculateTotals(data) {
     cashInHand,
     totalOutstandingLoans,
     totalInterestEarned,
-    totalNetProfit
+    totalNetProfit,
+    totalOneTimeInvested,
+    totalOneTimeInterest: oneTimeSummary.totalInterest,
+    totalOneTimeValue: oneTimeSummary.totalValue,
+    oneTimeSummary
   };
 }
 
@@ -307,6 +315,100 @@ export function calculateInvestmentsSummary(data) {
     totalCost,
     totalValue,
     totalGain: totalValue - totalCost
+  };
+}
+
+/**
+ * One-Time Investment (Fixed / Term Deposit) Return Analytics
+ * A member invests a lump sum in a month. Simple interest is added every month
+ * after the investment month (the investment month itself earns none).
+ * Principal is added to cash in hand.
+ */
+export function calculateOneTimeInvestment(inv, asOfMonth = null) {
+  if (!inv) return { amount: 0, interestRate: 1, elapsedMonths: 0, interestEarned: 0, totalValue: 0 };
+  const amount = Number(inv.amount || 0);
+  const interestRate = Number(inv.interestRate !== undefined ? inv.interestRate : 1.0);
+
+  // Month invested format: 'YYYY-MM' (e.g. '2026-11')
+  let investedMonth = inv.monthInvested;
+  if (!investedMonth && inv.date) {
+    investedMonth = String(inv.date).substring(0, 7);
+  }
+  if (!investedMonth) {
+    investedMonth = getTodayDate().substring(0, 7);
+  }
+
+  // Reference month for calculation (current month by default)
+  const currentMonth = asOfMonth || getTodayDate().substring(0, 7);
+
+  // Calculate elapsed months after the investment month
+  const [iYear, iMonth] = investedMonth.split('-').map(Number);
+  const [cYear, cMonth] = currentMonth.split('-').map(Number);
+  const diffMonths = (cYear - iYear) * 12 + (cMonth - iMonth);
+
+  // The investment month itself earns none; simple interest added every month forward
+  const elapsedMonths = Math.max(0, diffMonths);
+  const interestEarned = Math.round(amount * (interestRate / 100) * elapsedMonths);
+  const totalValue = amount + interestEarned;
+
+  return {
+    id: inv.id,
+    investorId: inv.investorId,
+    investorName: inv.investorName || 'Member',
+    amount,
+    interestRate,
+    investedMonth,
+    date: inv.date || `${investedMonth}-01`,
+    elapsedMonths,
+    interestEarned,
+    totalValue,
+    notes: inv.notes || ''
+  };
+}
+
+/**
+ * Society-wide and Member-wise One-Time Investments Summary
+ */
+export function calculateOneTimeInvestmentsSummary(data, asOfMonth = null) {
+  const oneTimeInvs = (data && data.oneTimeInvs) || [];
+  let totalInvested = 0;
+  let totalInterest = 0;
+  let totalValue = 0;
+
+  // Member-wise aggregation map
+  const memberMap = {};
+
+  oneTimeInvs.forEach(inv => {
+    const calc = calculateOneTimeInvestment(inv, asOfMonth);
+    totalInvested += calc.amount;
+    totalInterest += calc.interestEarned;
+    totalValue += calc.totalValue;
+
+    const mKey = inv.investorId ? String(inv.investorId) : (inv.investorName || 'Unknown');
+    if (!memberMap[mKey]) {
+      memberMap[mKey] = {
+        investorId: inv.investorId,
+        investorName: inv.investorName || 'Member',
+        invested: 0,
+        interest: 0,
+        totalValue: 0,
+        count: 0
+      };
+    }
+    memberMap[mKey].invested += calc.amount;
+    memberMap[mKey].interest += calc.interestEarned;
+    memberMap[mKey].totalValue += calc.totalValue;
+    memberMap[mKey].count += 1;
+  });
+
+  const memberRows = Object.values(memberMap).sort((a, b) => b.totalValue - a.totalValue);
+
+  return {
+    count: oneTimeInvs.length,
+    totalInvested,
+    totalInterest,
+    totalValue,
+    memberRows
   };
 }
 

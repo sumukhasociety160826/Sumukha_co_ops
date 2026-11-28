@@ -3,7 +3,7 @@
  * Generates print-ready formal PDF statements for any selected month or individual member.
  */
 
-import { formatCurrency, calculateTotals, calculateLoanAnalytics, getMemberCommitment, calculateExpensesSummary } from './calculations.js';
+import { formatCurrency, calculateTotals, calculateLoanAnalytics, getMemberCommitment, calculateExpensesSummary, calculateOneTimeInvestment } from './calculations.js';
 
 export function exportMonthlyStatementPDF(targetMonth, data) {
   const totals = calculateTotals(data);
@@ -280,6 +280,35 @@ export function exportMemberStatementPDF(memberId, data) {
             </div>
           `;
         }).join('')}
+      ` : ''}
+
+      ${((data.oneTimeInvs || []).filter(oti => oti.investorId === member.id || oti.investorName === member.name)).length > 0 ? `
+        <h3>One-Time Investment Deposits</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Month Invested</th>
+              <th class="text-right">Principal Deposited</th>
+              <th class="text-right">Interest Rate</th>
+              <th class="text-right">Interest Accrued</th>
+              <th class="text-right">Total Current Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(data.oneTimeInvs || []).filter(oti => oti.investorId === member.id || oti.investorName === member.name).map(oti => {
+              const c = calculateOneTimeInvestment(oti);
+              return `
+                <tr>
+                  <td><strong>${c.investedMonth}</strong></td>
+                  <td class="text-right">${formatCurrency(c.amount)}</td>
+                  <td class="text-right">${c.interestRate}%/mo</td>
+                  <td class="text-right" style="color: #059669; font-weight: 600;">+${formatCurrency(c.interestEarned)}</td>
+                  <td class="text-right"><strong>${formatCurrency(c.totalValue)}</strong></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
       ` : ''}
 
       <div style="text-align: center; margin-top: 25px;">

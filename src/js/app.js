@@ -14,6 +14,8 @@ import {
   calculateLoanAnalytics,
   calculateContributionsMatrix,
   calculateInvestmentsSummary,
+  calculateOneTimeInvestment,
+  calculateOneTimeInvestmentsSummary,
   calculateExpensesSummary
 } from './calculations.js';
 import { exportMonthlyStatementPDF, exportMemberStatementPDF, exportExpensesStatementPDF } from './pdf.js';
@@ -289,6 +291,13 @@ function renderHeader() {
       }
     });
 
+    $('btn-header-export')?.addEventListener('click', () => {
+      exportBackupJSON();
+    });
+    $('btn-header-import')?.addEventListener('click', () => {
+      openBackupRestoreModal();
+    });
+
     $('btn-cloud-sync')?.addEventListener('click', async () => {
       const btn = $('btn-cloud-sync');
       if (btn) btn.innerHTML = '🔄 Syncing...';
@@ -338,16 +347,17 @@ function renderNavigation() {
   const tabs = [
     { id: 'Dashboard', icon: '📊', label: 'Dashboard' },
     { id: 'Members', icon: '👥', label: 'Members' },
-    { id: 'RuleBook', icon: '📖', label: 'Rule Book' },
     { id: 'Contributions', icon: '💰', label: 'Contributions' },
-    { id: 'Loans', icon: '📜', label: 'Loans & EMI' },
+    { id: 'Loans', icon: '📜', label: 'Loans' },
     { id: 'Investments', icon: '📈', label: 'Investments' },
+    { id: 'OneTime', icon: '💎', label: 'One-time' },
+    { id: 'RuleBook', icon: '📖', label: 'Rule Book' },
     { id: 'Reminders', icon: '🔔', label: 'Reminders' }
   ];
 
   nav.innerHTML = tabs.map(tab => `
     <button class="tab-btn ${tab.id === activeTab ? 'active' : ''}" data-tab="${tab.id}">
-      <span>${tab.icon}</span> ${tab.label}
+      ${tab.label}
     </button>
   `).join('');
 
@@ -391,6 +401,9 @@ function renderActiveTab() {
       break;
     case 'Investments':
       container.innerHTML = renderInvestmentsView();
+      break;
+    case 'OneTime':
+      container.innerHTML = renderOneTimeView();
       break;
     case 'Reminders':
       container.innerHTML = renderRemindersView();
@@ -1395,6 +1408,189 @@ function renderInvestmentsView() {
   `;
 }
 
+function formatMonthYear(mStr) {
+  if (!mStr) return '';
+  const parts = String(mStr).split('-');
+  if (parts.length < 2) return mStr;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  return `${monthNames[month - 1] || month} ${year}`;
+}
+
+function getMonthOptionsHTML(selectedMonth) {
+  const current = selectedMonth || getCurrentMonth();
+  const months = [];
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  for (let y = 2024; y <= 2028; y++) {
+    for (let m = 1; m <= 12; m++) {
+      const val = `${y}-${String(m).padStart(2, '0')}`;
+      const label = `${monthNames[m - 1]} ${y}`;
+      months.push({ val, label });
+    }
+  }
+  return months.map(m => `
+    <option value="${m.val}" ${m.val === current ? 'selected' : ''}>${m.label}</option>
+  `).join('');
+}
+
+function renderOneTimeView() {
+  const summary = calculateOneTimeInvestmentsSummary(state.data);
+  const oneTimeInvs = (state.data.oneTimeInvs || []).slice().reverse();
+  const currentMember = state.getCurrentMember();
+
+  const memberOptionsHTML = (state.data.members || []).map(m => `
+    <option value="${m.id}" ${currentMember && currentMember.id === m.id ? 'selected' : ''}>
+      ${escapeHTML(m.name)}
+    </option>
+  `).join('');
+
+  return `
+    <!-- Card 1: Add one-time investment (matching reference image) -->
+    <div class="panel onetime-card">
+      <div class="panel-header" style="margin-bottom: 6px;">
+        <div class="panel-title" style="font-size: 19px; font-weight: 700; color: var(--text-main);">Add one-time investment</div>
+      </div>
+      <p class="onetime-desc" style="font-size: 13.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 18px;">
+        A member invests a lump sum in a month. Simple interest is added every month after the investment month (the investment month itself earns none). The principal is added to cash in hand.
+      </p>
+
+      <form id="form-add-onetime" class="onetime-form">
+        <div class="onetime-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
+          <div class="form-group">
+            <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Member</label>
+            <select id="input-onetime-member" class="form-control" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+              ${memberOptionsHTML}
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Month invested</label>
+            <select id="input-onetime-month" class="form-control" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+              ${getMonthOptionsHTML(getCurrentMonth())}
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Amount ₹</label>
+            <input type="number" id="input-onetime-amount" class="form-control" placeholder="Amount" min="1" step="1000" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+          </div>
+          <div class="form-group">
+            <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Interest % / month</label>
+            <input type="number" id="input-onetime-rate" class="form-control" value="1" min="0" step="0.1" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+          </div>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <button type="submit" id="btn-submit-onetime" class="btn-primary btn-green-submit" style="background: var(--green-primary, #0e563f); color: #ffffff; border: none; border-radius: 8px; padding: 10px 28px; font-weight: 600; font-size: 14.5px; cursor: pointer;">
+            Add
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Card 2: Member-wise one-time investments (matching reference image) -->
+    <div class="panel onetime-card">
+      <div class="panel-header" style="margin-bottom: 14px;">
+        <div class="panel-title" style="font-size: 19px; font-weight: 700; color: var(--text-main);">Member-wise one-time investments</div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table-onetime">
+          <thead>
+            <tr>
+              <th style="text-align: left;">MEMBER</th>
+              <th style="text-align: left;">INVESTED</th>
+              <th style="text-align: right;">INTEREST SO FAR</th>
+              <th style="text-align: right;">TOTAL VALUE</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${summary.memberRows.map(row => `
+              <tr>
+                <td><strong>${escapeHTML(row.investorName)}</strong></td>
+                <td>${formatCurrency(row.invested)}</td>
+                <td style="text-align: right; color: var(--emerald-text, #059669); font-weight: 600;">${formatCurrency(row.interest)}</td>
+                <td style="text-align: right; font-weight: 700; color: var(--text-main);">${formatCurrency(row.totalValue)}</td>
+              </tr>
+            `).join('') || `
+              <tr>
+                <td colspan="4" style="text-align: center; color: var(--text-dim); padding: 24px;">
+                  No one-time investments recorded yet. Enter an investment above to calculate returns.
+                </td>
+              </tr>
+            `}
+            ${summary.memberRows.length > 0 ? `
+              <tr style="background: var(--surface-subtle); font-weight: 700; border-top: 2px solid var(--border);">
+                <td>TOTAL</td>
+                <td>${formatCurrency(summary.totalInvested)}</td>
+                <td style="text-align: right; color: var(--emerald-text, #059669);">${formatCurrency(summary.totalInterest)}</td>
+                <td style="text-align: right; color: var(--text-main);">${formatCurrency(summary.totalValue)}</td>
+              </tr>
+            ` : ''}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Card 3: All entries (matching reference image) -->
+    <div class="panel onetime-card">
+      <div class="panel-header" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div class="panel-title" style="font-size: 19px; font-weight: 700; color: var(--text-main);">All entries</div>
+        <div style="font-size: 12.5px; color: var(--text-dim);">
+          ${oneTimeInvs.length} ${oneTimeInvs.length === 1 ? 'investment record' : 'investment records'}
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table-onetime">
+          <thead>
+            <tr>
+              <th style="text-align: left;">MEMBER</th>
+              <th style="text-align: left;">MONTH INVESTED</th>
+              <th style="text-align: right;">INVESTED</th>
+              <th style="text-align: right;">RATE (%/MO)</th>
+              <th style="text-align: right;">MONTHS ELAPSED</th>
+              <th style="text-align: right;">INTEREST SO FAR</th>
+              <th style="text-align: right;">TOTAL VALUE</th>
+              <th style="text-align: center;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${oneTimeInvs.map(inv => {
+              const calc = calculateOneTimeInvestment(inv);
+              return `
+                <tr>
+                  <td><strong>${escapeHTML(inv.investorName)}</strong></td>
+                  <td>${formatMonthYear(calc.investedMonth)}</td>
+                  <td style="text-align: right;">${formatCurrency(calc.amount)}</td>
+                  <td style="text-align: right;">${calc.interestRate}%</td>
+                  <td style="text-align: right;">${calc.elapsedMonths} ${calc.elapsedMonths === 1 ? 'month' : 'months'}</td>
+                  <td style="text-align: right; color: var(--emerald-text, #059669); font-weight: 600;">${formatCurrency(calc.interestEarned)}</td>
+                  <td style="text-align: right; font-weight: 700; color: var(--text-main);">${formatCurrency(calc.totalValue)}</td>
+                  <td style="text-align: center;">
+                    <button class="btn-sm btn-danger btn-del-onetime" data-id="${inv.id}" title="Remove this one-time investment record">✕</button>
+                  </td>
+                </tr>
+              `;
+            }).join('') || `
+              <tr>
+                <td colspan="8" style="text-align: center; color: var(--text-dim); padding: 24px;">
+                  No individual one-time investments recorded.
+                </td>
+              </tr>
+            `}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderExpensesSplitterView() {
   const isAdmin = state.isAdmin();
   const expMembers = state.getExpenseMembers();
@@ -2292,6 +2488,62 @@ function attachViewListeners() {
       });
     });
   }
+
+  // One-time investment form submit listener
+  const onetimeForm = $('form-add-onetime');
+  if (onetimeForm) {
+    onetimeForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const memberId = $('input-onetime-member')?.value;
+      const monthInvested = $('input-onetime-month')?.value;
+      const amount = Number($('input-onetime-amount')?.value);
+      const interestRate = Number($('input-onetime-rate')?.value || 1);
+
+      if (!amount || amount <= 0) {
+        showToast('Please enter an investment amount greater than zero.', 'warning');
+        $('input-onetime-amount')?.focus();
+        return;
+      }
+
+      const mem = (state.data.members || []).find(m => m.id === Number(memberId));
+      const memberName = mem ? mem.name : 'Member';
+
+      try {
+        await state.addOneTimeInvestment({
+          investorId: memberId ? Number(memberId) : null,
+          investorName: memberName,
+          amount,
+          interestRate,
+          monthInvested,
+          date: `${monthInvested}-01`,
+          notes: `One-time investment in ${monthInvested}`
+        });
+
+        showToast(`✅ One-time investment of ${formatCurrency(amount)} for ${memberName} recorded successfully!`, 'success');
+        render();
+      } catch (err) {
+        alert('Error adding one-time investment: ' + err.message);
+      }
+    };
+  }
+
+  // One-time investment delete button listener
+  document.querySelectorAll('.btn-del-onetime').forEach(btn => {
+    btn.onclick = () => {
+      const id = Number(btn.getAttribute('data-id'));
+      showConfirmModal({
+        title: 'Delete One-Time Investment',
+        message: 'Are you sure you want to remove this one-time investment record? The principal will be deducted from cash in hand.',
+        confirmText: 'Delete Record',
+        isDanger: true,
+        onConfirm: async () => {
+          await state.deleteOneTimeInvestment(id);
+          showToast('One-time investment record removed.', 'info');
+          render();
+        }
+      });
+    };
+  });
 }
 
 function handleContribMemberChange() {
@@ -3694,7 +3946,8 @@ function exportBackupJSON() {
 
 function openBackupRestoreModal() {
   if (!state.isAdmin()) {
-    return alert('Access Restricted: Only Society Administrators can manage backups and disaster recovery.');
+    showToast('Administrator privileges required to restore ledger data. Please sign in.', 'warning');
+    return openLoginModal('admin');
   }
 
   const modal = document.createElement('div');

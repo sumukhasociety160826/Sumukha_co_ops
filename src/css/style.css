@@ -1,18 +1,22 @@
 /* ==========================================================================
-   Sumukha Co-Op Society - Modern Executive Navy & Imperial Gold Design System
-   Zero Green - Designed for high authority, clarity, and executive banking appeal.
+   Sumukha Co-Op Society - Forest Green & Clean Card Design System
+   Modern High-Clarity Banking UI matching the Reference Dashboard
    ========================================================================== */
 
 :root {
-  /* Core Executive Navy & Royal Indigo Identity */
-  --navy-deep: #070e1b;
-  --navy-dark: #0f172a;
-  --navy-rich: #172554;
-  --navy-primary: #1e40af;
-  --navy-blue: #2563eb;
-  --navy-light: rgba(37, 99, 235, 0.08);
+  /* Core Forest Green Identity (matching reference image) */
+  --green-dark: #073827;
+  --green-header: #0e563f;
+  --green-primary: #0e563f;
+  --green-hover: #0a4331;
+  --green-light: rgba(14, 86, 63, 0.08);
+  --green-border: rgba(14, 86, 63, 0.25);
 
-  /* Imperial Metallic Gold & Warm Amber Accents (from 3D Logo) */
+  --emerald-accent: #10b981;
+  --emerald-text: #059669;
+  --emerald-bg: rgba(16, 185, 129, 0.08);
+
+  /* Gold & Warm Amber Accents (from 3D Logo) */
   --gold-highlight: #fef08a;
   --gold-main: #f59e0b;
   --gold-rich: #d97706;
@@ -21,29 +25,28 @@
   --gold-gradient: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
   --gold-border: rgba(245, 158, 11, 0.45);
 
-  /* Light Theme - Crisp Modern Porcelain & Slate */
-  --bg: #f8fafc;
-  --bg-gradient: radial-gradient(circle at 10% 15%, rgba(245, 158, 11, 0.05) 0%, transparent 55%),
-                 radial-gradient(circle at 90% 85%, rgba(37, 99, 235, 0.05) 0%, transparent 60%);
+  /* Light Theme - Clean Porcelain & Soft Slate */
+  --bg: #f4f6f8;
+  --bg-gradient: #f4f6f8;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-subtle: #f1f5f9;
+  --surface-subtle: #f8fafc;
   
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #94a3b8;
-  --border: #e2e8f0;
-  --border-focus: #f59e0b;
+  --text-main: #111827;
+  --text-muted: #4b5563;
+  --text-dim: #6b7280;
+  --border: #e5e7eb;
+  --border-focus: #0e563f;
 
-  --primary: #1e3a8a;
-  --primary-hover: #172554;
-  --primary-light: rgba(30, 58, 138, 0.08);
-  --primary-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #172554 100%);
+  --primary: #0e563f;
+  --primary-hover: #0a4331;
+  --primary-light: rgba(14, 86, 63, 0.08);
+  --primary-gradient: linear-gradient(135deg, #09402e 0%, #0e563f 60%, #126349 100%);
 
   --gold: #d97706;
   --gold-bg: rgba(245, 158, 11, 0.12);
-  --success: #2563eb;
-  --success-bg: rgba(37, 99, 235, 0.1);
+  --success: #059669;
+  --success-bg: rgba(16, 185, 129, 0.1);
   --danger: #dc2626;
   --danger-bg: rgba(220, 38, 38, 0.1);
   --warning: #ea580c;
@@ -51,11 +54,11 @@
   --info: #0284c7;
   --info-bg: rgba(2, 132, 199, 0.1);
 
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-gold: 0 6px 20px rgba(245, 158, 11, 0.28);
-  --shadow-navy: 0 6px 22px rgba(15, 23, 42, 0.4);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-gold: 0 6px 20px rgba(245, 158, 11, 0.25);
+  --shadow-navy: 0 6px 22px rgba(14, 86, 63, 0.2);
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -66,30 +69,30 @@
   --transition-normal: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Dark Theme - Executive Midnight Obsidian & Glowing Gold */
+/* Dark Theme */
 [data-theme="dark"] {
-  --bg: #070b14;
-  --bg-gradient: radial-gradient(circle at 10% 15%, rgba(245, 158, 11, 0.09) 0%, transparent 60%),
-                 radial-gradient(circle at 90% 85%, rgba(37, 99, 235, 0.1) 0%, transparent 60%);
-  --surface: #0f172a;
-  --surface-elevated: #1e293b;
-  --surface-subtle: #141f36;
+  --bg: #0b1319;
+  --bg-gradient: #0b1319;
+  --surface: #111c24;
+  --surface-elevated: #16242e;
+  --surface-subtle: #14202a;
 
   --text-main: #f8fafc;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
-  --border: #1e293b;
-  --border-focus: #fbbf24;
+  --border: #1e2f3d;
+  --border-focus: #10b981;
 
-  --primary: #3b82f6;
-  --primary-hover: #60a5fa;
-  --primary-light: rgba(59, 130, 246, 0.15);
-  --primary-gradient: linear-gradient(135deg, #090e1a 0%, #0f172a 60%, #172554 100%);
+  --green-header: #072a1e;
+  --primary: #10b981;
+  --primary-hover: #34d399;
+  --primary-light: rgba(16, 185, 129, 0.15);
+  --primary-gradient: linear-gradient(135deg, #05261b 0%, #073827 60%, #0e563f 100%);
 
   --gold: #fbbf24;
   --gold-bg: rgba(251, 191, 36, 0.15);
-  --success: #38bdf8;
-  --success-bg: rgba(56, 189, 248, 0.15);
+  --success: #10b981;
+  --success-bg: rgba(16, 185, 129, 0.15);
   --danger: #ef4444;
   --danger-bg: rgba(239, 68, 68, 0.15);
   --warning: #f97316;
@@ -145,7 +148,7 @@ body {
 }
 
 .app-wrapper {
-  max-width: 1240px;
+  max-width: 1200px;
   width: 100%;
   box-sizing: border-box;
   margin: 0 auto;
@@ -159,73 +162,50 @@ body {
 }
 
 /* ==========================================================================
-   Header & Brand Banner (Midnight Navy & Imperial Gold Trim)
+   Header & Brand Banner (Deep Forest Green Identity)
    ========================================================================== */
 
 .app-header {
-  background: var(--primary-gradient);
+  background: var(--green-header, #0e563f);
   color: #ffffff;
   border-radius: var(--radius-lg);
-  padding: 22px 28px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow-navy);
-  border: 1px solid var(--gold-border);
+  padding: 20px 24px;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 16px rgba(14, 86, 63, 0.16);
+  border: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
   position: relative;
   overflow: hidden;
 }
 
-.app-header::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--gold-gradient);
-}
-
-.app-header::after {
-  content: "";
-  position: absolute;
-  bottom: -40px;
-  right: -40px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, transparent 70%);
-  pointer-events: none;
-}
-
 .brand-section {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
 
-/* Official 3D Embossed Logo Frame - Perfectly Proportioned */
+/* Official Logo Frame - Circular Avatar matching Reference Image */
 .brand-logo-frame {
-  height: 72px;
-  width: 108px; /* Natural 3:2 landscape aspect ratio matching logo.jpg */
-  border-radius: 12px;
+  height: 54px;
+  width: 54px;
+  border-radius: 50%;
   overflow: hidden;
-  border: 2px solid var(--gold-main);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), var(--shadow-gold);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   background: #ffffff;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+  transition: transform var(--transition-normal);
 }
 
 .brand-logo-frame:hover {
   transform: scale(1.05);
-  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.5);
 }
 
 .brand-logo-img {
@@ -237,21 +217,76 @@ body {
 }
 
 .brand-info h1 {
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  margin-bottom: 4px;
-  background: linear-gradient(135deg, #ffffff 60%, var(--gold-highlight) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  margin-bottom: 2px;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  background: none;
 }
 
 .brand-info .subtitle {
-  font-size: 13.5px;
-  color: #94a3b8;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.82);
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.header-quick-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.btn-header-action {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 6px 18px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-header-action:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
+}
+
+/* Live Status Banner (matching reference image) */
+.live-status-container {
+  margin: 10px 0 16px;
+  display: flex;
+  align-items: center;
+}
+
+.live-status-pill {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  padding: 8px 18px;
+  font-size: 13px;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  line-height: 1.4;
+  width: 100%;
+}
+
+.live-status-pill .live-dot {
+  color: #10b981;
+  font-size: 13px;
+  line-height: 1;
 }
 
 .header-actions {
@@ -265,39 +300,37 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid var(--gold-border);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
-  padding: 8px 18px;
+  padding: 7px 16px;
   border-radius: var(--radius-pill);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   backdrop-filter: blur(8px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   transition: all var(--transition-fast);
 }
 
 .user-badge:hover {
-  background: rgba(15, 23, 42, 0.9);
-  border-color: var(--gold-main);
+  background: rgba(255, 255, 255, 0.24);
   transform: translateY(-1px);
 }
 
 .user-badge .role-tag {
-  background: var(--gold-gradient);
-  color: #0f172a;
+  background: #ffffff;
+  color: var(--green-header, #0e563f);
   font-size: 10.5px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   text-transform: uppercase;
   font-weight: 800;
   letter-spacing: 0.05em;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
 .user-badge.role-member .role-tag {
   background: #ffffff;
-  color: var(--navy-dark);
+  color: var(--green-header, #0e563f);
 }
 
 /* Portal Mode Switcher Toggle Button */
@@ -372,36 +405,38 @@ body {
 
 .tab-btn {
   background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  padding: 9px 18px;
+  border: 1px solid #d1d5db;
+  color: #374151;
+  padding: 8px 18px;
   border-radius: var(--radius-pill);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   transition: all var(--transition-fast);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .tab-btn:hover {
-  border-color: var(--gold-main);
-  color: var(--primary);
+  background: #f9fafb;
+  border-color: #9ca3af;
+  color: #111827;
   transform: translateY(-1px);
 }
 
 .tab-btn.active {
-  background: var(--primary-gradient);
+  background: var(--green-primary, #0e563f);
   color: #ffffff;
-  border-color: var(--gold-main);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.3), 0 0 0 1px var(--gold-border);
+  border-color: var(--green-primary, #0e563f);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(14, 86, 63, 0.25);
 }
 
 .tab-btn.active span {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  filter: none;
 }
 
 /* ==========================================================================
@@ -620,8 +655,8 @@ button {
 }
 
 button:hover {
-  border-color: var(--gold-main);
-  color: var(--navy-blue);
+  border-color: var(--green-primary, #0e563f);
+  color: var(--green-primary, #0e563f);
   transform: translateY(-1px);
 }
 
@@ -630,17 +665,17 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button.btn-primary {
-  background: var(--primary-gradient);
+button.btn-primary, button.btn-green-submit {
+  background: var(--green-primary, #0e563f);
   color: #ffffff;
-  border: 1px solid var(--gold-border);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3);
+  border: 1px solid var(--green-primary, #0e563f);
+  box-shadow: 0 2px 8px rgba(14, 86, 63, 0.25);
 }
 
-button.btn-primary:hover {
-  background: linear-gradient(135deg, #172554 0%, #1e3a8a 100%);
-  border-color: var(--gold-main);
-  box-shadow: var(--shadow-gold);
+button.btn-primary:hover, button.btn-green-submit:hover {
+  background: var(--green-hover, #0a4331);
+  border-color: var(--green-hover, #0a4331);
+  box-shadow: 0 4px 12px rgba(14, 86, 63, 0.35);
   color: #ffffff;
 }
 
@@ -676,10 +711,10 @@ button.btn-sm {
 
 input, select, textarea {
   font-family: inherit;
-  font-size: 13.5px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  font-size: 14px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
   background: var(--surface);
   color: var(--text-main);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -687,8 +722,38 @@ input, select, textarea {
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: var(--gold-main);
-  box-shadow: 0 0 0 3px var(--gold-tint);
+  border-color: var(--green-primary, #0e563f);
+  box-shadow: 0 0 0 3px rgba(14, 86, 63, 0.15);
+}
+
+/* One-Time Investment Cards and Tables */
+.onetime-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.table-onetime {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table-onetime th {
+  background: var(--surface);
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 12px 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.table-onetime td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 14px;
+  color: var(--text-main);
 }
 
 /* Form Grid */

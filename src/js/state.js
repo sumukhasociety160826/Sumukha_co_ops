@@ -171,7 +171,8 @@ export const INITIAL_SNAPSHOT = {
     { id: 11, name: "Tejas", email: "tejas@example.com", phone: "+91 98765 43220" },
     { id: 12, name: "Varun", email: "varun@example.com", phone: "+91 98765 43221" },
     { id: 13, name: "Virata Yashwanth", email: "yashwanth@example.com", phone: "+91 98765 43222" }
-  ]
+  ],
+  oneTimeInvs: []
 };
 
 const STORAGE_KEY = 'sumukha_society_v4';
@@ -227,8 +228,7 @@ export class AppState {
           parsed.contribs = Array.isArray(parsed.contribs) ? parsed.contribs : [];
           parsed.loans = Array.isArray(parsed.loans) ? parsed.loans : [];
           parsed.invs = Array.isArray(parsed.invs) ? parsed.invs : [];
-          delete parsed.oneTimeInvs;
-          delete parsed.oneTimeMembers;
+          parsed.oneTimeInvs = Array.isArray(parsed.oneTimeInvs) ? parsed.oneTimeInvs : [];
           parsed.expenses = Array.isArray(parsed.expenses)
             ? parsed.expenses
             : JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.expenses));
@@ -519,6 +519,26 @@ export class AppState {
         this.saveAuditLogs();
       }
 
+      // Fetch One-Time Investments from Supabase (graceful)
+      let oneTimeInvs = [];
+      try {
+        const oneTimeRes = await client.from('one_time_investments').select('*').order('id', { ascending: true });
+        if (oneTimeRes && Array.isArray(oneTimeRes.data)) {
+          oneTimeInvs = oneTimeRes.data.map(oti => ({
+            id: Number(oti.id),
+            investorId: oti.investor_id ? Number(oti.investor_id) : null,
+            investorName: oti.investor_name || 'Member',
+            amount: Number(oti.amount),
+            interestRate: Number(oti.interest_rate !== undefined ? oti.interest_rate : 1.0),
+            monthInvested: oti.start_date ? String(oti.start_date).substring(0, 7) : new Date().toISOString().slice(0, 7),
+            date: oti.start_date || new Date().toISOString().slice(0, 10),
+            notes: oti.notes || ''
+          }));
+        }
+      } catch (err) {
+        console.warn('Supabase one_time_investments fetch notice:', err);
+      }
+
       const monthlyDefault = Number(localStorage.getItem('sumukha_monthly_default')) || this.data.monthly || 10000;
 
       this.data = {
@@ -527,6 +547,7 @@ export class AppState {
         contribs: contribsRes.data ? contribs : this.data.contribs,
         loans: loansRes.data ? loans : this.data.loans,
         invs: invsRes.data ? invs : this.data.invs,
+        oneTimeInvs: oneTimeInvs.length > 0 ? oneTimeInvs : (Array.isArray(this.data.oneTimeInvs) ? this.data.oneTimeInvs : []),
         expenses: Array.isArray(this.data.expenses) ? this.data.expenses : [],
         expenseSettlements: Array.isArray(this.data.expenseSettlements) ? this.data.expenseSettlements : [],
         expenseMembers: Array.isArray(this.data.expenseMembers) ? this.data.expenseMembers : []
@@ -1144,6 +1165,125 @@ export class AppState {
   }
 
   // =========================================================================
+  // ONE-TIME INVESTMENTS (MEMBER LUMP-SUM CAPITAL DEPOSITS)
+  // Simple interest added every month forward after the investment month.
+  // Principal is added to cash in hand.
+  // =========================================================================
+
+  getOneTimeInvestments() {
+    if (!Array.isArray(this.data.oneTimeInvs)) {
+      this.data.oneTimeInvs = [];
+      this.save();
+    }
+    return this.data.oneTimeInvs;
+  }
+
+  async addOneTimeInvestment({ investorId, investorName, amount, interestRate, monthInvested, date, notes }) {
+    if (!Array.isArray(this.data.oneTimeInvs)) this.data.oneTimeInvs = [];
+
+    const numAmt = Number(amount);
+    if (!numAmt || numAmt <= 0) {
+      throw new Error('Please enter a valid investment amount greater than zero.');
+    }
+
+    const numRate = Number(interestRate !== undefined ? interestRate : 1.0);
+    const invId = Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+    const resolvedMonth = monthInvested || today.slice(0, 7);
+
+    // Resolve investor name from members if investorId is provided
+    let resolvedName = (investorName || '').trim();
+    if (investorId) {
+      const m = (this.data.members || []).find(mem => mem.id === Number(investorId));
+      if (m) resolvedName = m.name;
+    }
+    if (!resolvedName) resolvedName = 'Member';
+
+    const newInv = {
+      id: invId,
+      investorId: investorId ? Number(investorId) : null,
+      investorName: resolvedName,
+      amount: numAmt,
+      interestRate: numRate,
+      monthInvested: resolvedMonth,
+      date: date || `${resolvedMonth}-01`,
+      notes: (notes || '').trim()
+    };
+
+    this.data.oneTimeInvs.push(newInv);
+    this.save();
+
+    // Supabase sync (graceful)
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('one_time_investments').insert([{
+          id: newInv.id,
+          investor_id: newInv.investorId,
+          investor_name: newInv.investorName,
+          title: `One-Time Investment - ${newInv.investorName}`,
+          amount: newInv.amount,
+          interest_rate: newInv.interestRate,
+          tenure_months: 12,
+          start_date: newInv.date,
+          status: 'Active',
+          notes: newInv.notes
+        }]);
+      } catch (err) {
+        console.warn('Supabase one_time_investments insert note:', err);
+      }
+    }
+
+    await this.recordAuditLog({
+      action: 'ONE_TIME_INVESTMENT_RECORDED',
+      targetType: 'one_time_investment',
+      targetId: newInv.id,
+      details: {
+        investorName: newInv.investorName,
+        amount: newInv.amount,
+        monthInvested: newInv.monthInvested,
+        interestRate: newInv.interestRate
+      }
+    });
+
+    this.notify();
+    return newInv;
+  }
+
+  async deleteOneTimeInvestment(id) {
+    if (!Array.isArray(this.data.oneTimeInvs)) this.data.oneTimeInvs = [];
+    const numId = Number(id);
+    const inv = this.data.oneTimeInvs.find(i => Number(i.id) === numId);
+    this.data.oneTimeInvs = this.data.oneTimeInvs.filter(i => Number(i.id) !== numId);
+    this.save();
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('one_time_investments').delete().eq('id', numId);
+      } catch (err) {
+        console.warn('Supabase one_time_investments delete note:', err);
+      }
+    }
+
+    await this.recordAuditLog({
+      action: 'ONE_TIME_INVESTMENT_DELETED',
+      targetType: 'one_time_investment',
+      targetId: numId,
+      details: inv ? { investorName: inv.investorName, amount: inv.amount, monthInvested: inv.monthInvested } : {}
+    });
+
+    this.notify();
+    return { success: true, message: 'One-time investment record removed.' };
+  }
+
+  getMemberOneTimeInvestments(memberId) {
+    if (!Array.isArray(this.data.oneTimeInvs)) return [];
+    const mId = Number(memberId);
+    return this.data.oneTimeInvs.filter(i => i.investorId === mId);
+  }
+
+  // =========================================================================
   // EXPENSE CALCULATOR & SPLITTER (FRIENDS GROUP - INDEPENDENT FROM SOCIETY)
   // =========================================================================
 
@@ -1612,6 +1752,7 @@ export class AppState {
       contribs: Array.isArray(backupData.contribs) ? backupData.contribs : [],
       loans: Array.isArray(backupData.loans) ? backupData.loans : [],
       invs: Array.isArray(backupData.invs) ? backupData.invs : [],
+      oneTimeInvs: Array.isArray(backupData.oneTimeInvs) ? backupData.oneTimeInvs : (this.data.oneTimeInvs || []),
       expenses: Array.isArray(backupData.expenses) ? backupData.expenses : (this.data.expenses || []),
       expenseSettlements: Array.isArray(backupData.expenseSettlements) ? backupData.expenseSettlements : (this.data.expenseSettlements || []),
       expenseMembers: Array.isArray(backupData.expenseMembers) ? backupData.expenseMembers : (this.data.expenseMembers || INITIAL_SNAPSHOT.expenseMembers)
@@ -1682,6 +1823,22 @@ export class AppState {
             purchase_date: i.date
           });
         }
+
+        if (Array.isArray(this.data.oneTimeInvs) && this.data.oneTimeInvs.length > 0) {
+          for (const oti of this.data.oneTimeInvs) {
+            await client.from('one_time_investments').upsert({
+              id: oti.id,
+              investor_id: oti.investorId,
+              investor_name: oti.investorName,
+              title: `One-Time Investment - ${oti.investorName}`,
+              amount: oti.amount,
+              interest_rate: oti.interestRate,
+              start_date: oti.date || `${oti.monthInvested}-01`,
+              status: 'Active',
+              notes: oti.notes || null
+            });
+          }
+        }
       } catch (e) {
         console.warn('Supabase restore sync note:', e);
       }
@@ -1695,7 +1852,8 @@ export class AppState {
         membersCount: this.data.members.length,
         contribsCount: this.data.contribs.length,
         loansCount: this.data.loans.length,
-        invsCount: this.data.invs.length
+        invsCount: this.data.invs.length,
+        oneTimeCount: (this.data.oneTimeInvs || []).length
       }
     });
 
@@ -1703,7 +1861,8 @@ export class AppState {
       membersCount: this.data.members.length,
       contribsCount: this.data.contribs.length,
       loansCount: this.data.loans.length,
-      invsCount: this.data.invs.length
+      invsCount: this.data.invs.length,
+      oneTimeCount: (this.data.oneTimeInvs || []).length
     };
   }
 }
