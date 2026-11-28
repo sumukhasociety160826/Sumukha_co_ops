@@ -62,9 +62,6 @@ export function calculateTotals(data) {
 
   const totalNetProfit = totalInterestEarned + investmentGain;
 
-  // One-time investments metrics
-  const oneTimeSummary = calculateOneTimeInvestmentsSummary(data);
-
   return {
     totalContributions,
     totalLent,
@@ -75,11 +72,7 @@ export function calculateTotals(data) {
     cashInHand,
     totalOutstandingLoans,
     totalInterestEarned,
-    totalNetProfit,
-    totalOneTimePrincipal: oneTimeSummary.totalPrincipal,
-    totalOneTimeExpectedInterest: oneTimeSummary.totalExpectedInterest,
-    totalOneTimeMaturityValue: oneTimeSummary.totalMaturityValue,
-    oneTimeSummary
+    totalNetProfit
   };
 }
 
@@ -314,66 +307,6 @@ export function calculateInvestmentsSummary(data) {
     totalCost,
     totalValue,
     totalGain: totalValue - totalCost
-  };
-}
-
-/**
- * One-Time Investment (Fixed / Term Deposit) Return Analytics
- */
-export function calculateOneTimeInvestmentReturn(inv) {
-  if (!inv) return { principal: 0, rate: 0, months: 0, years: 0, interestEarned: 0, maturityAmount: 0, isMatured: false };
-  const principal = Number(inv.amount || 0);
-  const rate = Number(inv.interestRate !== undefined ? inv.interestRate : 8.0);
-  const months = Number(inv.tenureMonths || 12);
-  const years = months / 12;
-  const interestEarned = Math.round((principal * rate * years) / 100);
-  const maturityAmount = principal + interestEarned;
-  const startDate = inv.startDate || getTodayDate();
-  const maturityDate = addMonths(startDate, months);
-  const today = getTodayDate();
-  const isMatured = inv.status === 'Matured' || (inv.status !== 'Closed' && today >= maturityDate);
-
-  return {
-    principal,
-    rate,
-    months,
-    years,
-    interestEarned,
-    maturityAmount,
-    startDate,
-    maturityDate,
-    isMatured
-  };
-}
-
-/**
- * Society-wide One-Time Investments Summary
- */
-export function calculateOneTimeInvestmentsSummary(data) {
-  const oneTimeInvs = (data && data.oneTimeInvs) || [];
-  let totalPrincipal = 0;
-  let totalExpectedInterest = 0;
-  let activeCount = 0;
-  let maturedCount = 0;
-
-  oneTimeInvs.forEach(inv => {
-    const calc = calculateOneTimeInvestmentReturn(inv);
-    totalPrincipal += calc.principal;
-    totalExpectedInterest += calc.interestEarned;
-    if (inv.status === 'Matured' || calc.isMatured) {
-      maturedCount++;
-    } else {
-      activeCount++;
-    }
-  });
-
-  return {
-    count: oneTimeInvs.length,
-    totalPrincipal,
-    totalExpectedInterest,
-    totalMaturityValue: totalPrincipal + totalExpectedInterest,
-    activeCount,
-    maturedCount
   };
 }
 

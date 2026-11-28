@@ -14,8 +14,6 @@ import {
   calculateLoanAnalytics,
   calculateContributionsMatrix,
   calculateInvestmentsSummary,
-  calculateOneTimeInvestmentReturn,
-  calculateOneTimeInvestmentsSummary,
   calculateExpensesSummary
 } from './calculations.js';
 import { exportMonthlyStatementPDF, exportMemberStatementPDF, exportExpensesStatementPDF } from './pdf.js';
@@ -520,11 +518,6 @@ function renderDashboardView() {
         <div class="value">${formatCurrency(t.totalInvestmentValue)}</div>
         <div class="helper">Current market appraisal</div>
       </div>
-      <div class="kpi-card gold">
-        <div class="label">One-Time Deposits (FD)</div>
-        <div class="value">${formatCurrency(t.totalOneTimePrincipal)}</div>
-        <div class="helper">Expected returns: +${formatCurrency(t.totalOneTimeExpectedInterest)}</div>
-      </div>
       <div class="kpi-card">
         <div class="label">Net Profit (Interest + Gains)</div>
         <div class="value ok">${formatCurrency(t.totalNetProfit)}</div>
@@ -569,9 +562,6 @@ function renderDashboardView() {
 function renderMembersView() {
   const isAdmin = state.isAdmin();
   const members = state.data.members || [];
-  const oneTimeInvs = (state.data.oneTimeInvs || []).slice().reverse();
-  const oneTimeSummary = calculateOneTimeInvestmentsSummary(state.data);
-  const oneTimeMembers = state.getOneTimeMembers();
 
   return `
     <div class="panel">
@@ -639,177 +629,6 @@ function renderMembersView() {
             }).join('')}
           </tbody>
         </table>
-      </div>
-    </div>
-
-    <!-- DEDICATED ONE-TIME INVESTMENTS SECTION ONLY -->
-    <div class="panel" style="margin-top: 26px; border-top: 3px solid var(--gold-main);">
-      <div class="panel-header">
-        <div>
-          <div class="panel-title">💎 Dedicated One-Time Investments (Fixed &amp; Term Deposits)</div>
-          <div style="font-size: 12px; color: var(--text-dim); margin-top: 3px;">
-            Standalone lump-sum capital investments with custom interest rates and fixed tenures. Managed independently from recurring monthly savings.
-          </div>
-        </div>
-        ${isAdmin ? `
-          <div class="panel-actions">
-            <button class="btn-sm btn-gold" id="btn-open-add-onetime-modal">
-              ➕ New One-Time Investment
-            </button>
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- Quick KPI summary for One-Time Investments -->
-      <div class="kpi-grid" style="margin-bottom: 20px;">
-        <div class="kpi-card gold">
-          <div class="label">Total Capital Deposited</div>
-          <div class="value">${formatCurrency(oneTimeSummary.totalPrincipal)}</div>
-          <div class="helper">Lump-sum investment pool</div>
-        </div>
-        <div class="kpi-card info">
-          <div class="label">Expected Interest Returns</div>
-          <div class="value ok">+${formatCurrency(oneTimeSummary.totalExpectedInterest)}</div>
-          <div class="helper">Simple interest at agreed tenure</div>
-        </div>
-        <div class="kpi-card">
-          <div class="label">Total Projected Maturity Value</div>
-          <div class="value">${formatCurrency(oneTimeSummary.totalMaturityValue)}</div>
-          <div class="helper">Principal + total interest earned</div>
-        </div>
-        <div class="kpi-card">
-          <div class="label">Active Term Deposits</div>
-          <div class="value">${oneTimeSummary.activeCount} Active</div>
-          <div class="helper">${oneTimeSummary.maturedCount} matured deposits</div>
-        </div>
-      </div>
-
-      <!-- Dedicated One-Time Investments Table -->
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Investor / Member</th>
-              <th>Scheme / Reference</th>
-              <th>Deposit Date</th>
-              <th class="t-right">Principal (₹)</th>
-              <th class="t-right">Interest Rate</th>
-              <th class="t-right">Tenure</th>
-              <th>Maturity Date</th>
-              <th class="t-right">Interest Return (₹)</th>
-              <th class="t-right">Maturity Value (₹)</th>
-              <th>Status</th>
-              ${isAdmin ? '<th style="text-align: center;">Actions</th>' : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${oneTimeInvs.length > 0 ? oneTimeInvs.map(inv => {
-              const ret = calculateOneTimeInvestmentReturn(inv);
-              return `
-                <tr>
-                  <td>
-                    <strong>${escapeHTML(inv.investorName)}</strong>
-                    ${inv.investorId ? `<span class="badge badge-neutral" style="font-size: 10px; margin-left: 4px;">#${inv.investorId}</span>` : ''}
-                  </td>
-                  <td>${escapeHTML(inv.title || 'Term Deposit')}</td>
-                  <td>${inv.startDate || '—'}</td>
-                  <td class="t-right"><strong>${formatCurrency(inv.amount)}</strong></td>
-                  <td class="t-right"><span class="badge badge-ok">${inv.interestRate}% p.a.</span></td>
-                  <td class="t-right">${inv.tenureMonths} Mo</td>
-                  <td>${ret.maturityDate}</td>
-                  <td class="t-right ok"><strong>+${formatCurrency(ret.interestEarned)}</strong></td>
-                  <td class="t-right"><strong>${formatCurrency(ret.maturityAmount)}</strong></td>
-                  <td>
-                    <span class="badge ${ret.isMatured ? 'badge-ok' : 'badge-info'}">
-                      ${ret.isMatured ? '✓ Matured' : '⏳ Active'}
-                    </span>
-                  </td>
-                  ${isAdmin ? `
-                    <td style="text-align: center; white-space: nowrap;">
-                      <button class="btn-sm btn-gold btn-edit-onetime" data-id="${inv.id}" title="Edit Investment Parameters">
-                        ✏️ Edit
-                      </button>
-                      <button class="btn-sm btn-danger btn-del-onetime" data-id="${inv.id}" title="Delete Investment Record" style="margin-left: 4px;">
-                        🗑️ Delete
-                      </button>
-                    </td>
-                  ` : ''}
-                </tr>
-              `;
-            }).join('') : `
-              <tr>
-                <td colspan="${isAdmin ? 11 : 10}" style="text-align: center; padding: 24px; color: var(--text-muted);">
-                  💎 No one-time capital investments recorded yet. ${isAdmin ? 'Click "+ New One-Time Investment" above to record a fixed deposit.' : ''}
-                </td>
-              </tr>
-            `}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Dedicated One-Time Investment Members & Investors Panel (Independent Table) -->
-      <div style="margin-top: 24px; padding-top: 20px; border-top: 1px dashed var(--border-color);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
-          <div>
-            <div style="font-weight: 700; font-size: 14px; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
-              <span>👤</span>
-              <span>One-Time Investment Members &amp; Investors (${oneTimeMembers.length})</span>
-            </div>
-            <div style="font-size: 12px; color: var(--text-dim); margin-top: 2px;">
-              Independent table of eligible term deposit investors. Adding or removing investors here is strictly separated from society members.
-            </div>
-          </div>
-          ${isAdmin ? `
-            <button class="btn-sm btn-primary" id="btn-add-onetime-member">
-              ➕ Add Investor / Member
-            </button>
-          ` : ''}
-        </div>
-
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th style="width: 50px;">#</th>
-                <th>Investor / Member Name</th>
-                <th>Contact Phone</th>
-                <th>Email Address</th>
-                <th class="t-right">Active Term Deposits (₹)</th>
-                ${isAdmin ? '<th style="text-align: center;">Actions</th>' : ''}
-              </tr>
-            </thead>
-            <tbody>
-              ${oneTimeMembers.map(otm => {
-                const myInvs = (state.data.oneTimeInvs || []).filter(inv => inv.investorId === otm.id || inv.investorName === otm.name);
-                const totalActive = myInvs.filter(i => i.status !== 'Closed').reduce((sum, i) => sum + Number(i.amount || 0), 0);
-                return `
-                  <tr>
-                    <td>${otm.id}</td>
-                    <td><strong>${escapeHTML(otm.name)}</strong></td>
-                    <td>${escapeHTML(otm.phone || '—')}</td>
-                    <td>${escapeHTML(otm.email || '—')}</td>
-                    <td class="t-right">
-                      ${totalActive > 0 ? `<strong>${formatCurrency(totalActive)}</strong> <span style="font-size: 11px; color: var(--gold-main);">(${myInvs.length} deposits)</span>` : '<span style="color: var(--text-dim);">₹0</span>'}
-                    </td>
-                    ${isAdmin ? `
-                      <td style="text-align: center; white-space: nowrap;">
-                        <button class="btn-sm btn-gold btn-add-deposit-for-member" data-id="${otm.id}" data-name="${escapeHTML(otm.name)}" title="Record a term deposit for this investor">
-                          ➕ New Deposit
-                        </button>
-                        <button class="btn-sm btn-edit-onetime-member" data-id="${otm.id}" title="Edit investor details" style="margin-left: 4px;">
-                          ✏️ Edit
-                        </button>
-                        <button class="btn-sm btn-danger btn-del-onetime-member" data-id="${otm.id}" data-name="${escapeHTML(otm.name)}" title="Delete investor from one-time investments" style="margin-left: 4px;">
-                          🗑️ Delete
-                        </button>
-                      </td>
-                    ` : ''}
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   `;
@@ -1097,17 +916,6 @@ function renderContributionsView() {
   const contribs = (state.data.contribs || []).slice().reverse();
 
   return `
-    <!-- One-Time Investment Clarification Notice -->
-    <div class="quick-action-bar">
-      <div style="font-size: 13px; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 16px;">💡</span>
-        <span>Looking for <strong>One-Time Investments / Fixed Deposits</strong>? Those are one-time capital deposits with fixed interest/tenure, tracked separately from recurring monthly dues.</span>
-      </div>
-      <button class="btn-sm btn-gold" id="btn-goto-onetime-inv">
-        💎 Manage One-Time Investments
-      </button>
-    </div>
-
     <!-- Admin Record Form (Requirement 1: Admin only) -->
     <div class="panel admin-only">
       <div class="panel-header">
@@ -1432,8 +1240,6 @@ function renderInvestmentsView() {
   const totals = calculateTotals(state.data);
   const invSummary = calculateInvestmentsSummary(state.data);
   const invs = (state.data.invs || []).slice().reverse();
-  const oneTimeInvs = (state.data.oneTimeInvs || []).slice().reverse();
-  const oneTimeSummary = calculateOneTimeInvestmentsSummary(state.data);
 
   if (invSubView === 'expenses') {
     return renderExpensesSplitterView();
@@ -1443,7 +1249,7 @@ function renderInvestmentsView() {
     <!-- Switcher between Investment Section and Expense Calculator & Splitter -->
     <div class="view-subnav">
       <button class="view-subnav-btn ${invSubView === 'investments' ? 'active' : ''}" id="btn-subnav-investments">
-        <span>📈</span> Society &amp; One-Time Investments
+        <span>📈</span> Society Investments Portfolio
       </button>
       <button class="view-subnav-btn ${invSubView === 'expenses' ? 'active' : ''}" id="btn-subnav-expenses">
         <span>🧾</span> Expense Calculator &amp; Splitter
@@ -1461,165 +1267,6 @@ function renderInvestmentsView() {
         <div class="label">Society Portfolio Value</div>
         <div class="value">${formatCurrency(totals.totalInvestmentValue)}</div>
         <div class="helper">Cost: ${formatCurrency(totals.totalInvestedCost)} (${totals.investmentGain >= 0 ? '+' : ''}${formatCurrency(totals.investmentGain)})</div>
-      </div>
-      <div class="kpi-card info">
-        <div class="label">One-Time Investments Pool</div>
-        <div class="value">${formatCurrency(oneTimeSummary.totalPrincipal)}</div>
-        <div class="helper">Returns: +${formatCurrency(oneTimeSummary.totalExpectedInterest)} (${oneTimeSummary.activeCount} Active)</div>
-      </div>
-    </div>
-
-    <!-- Record One-Time Investment (Admin Only) -->
-    <div class="panel admin-only">
-      <div class="panel-header">
-        <div>
-          <div class="panel-title">💎 Record One-Time Investment (Fixed / Term Deposit)</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-            One-time lump-sum deposit with fixed interest rate and maturity tenure (independent of monthly recurring contributions).
-          </div>
-        </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Select Investor / Member</label>
-          <select id="select-onetime-member">
-            ${state.data.members.map(m => `<option value="${m.id}">👤 ${escapeHTML(m.name)} (Member #${m.id})</option>`).join('')}
-            <option value="external">🌐 External / Society Direct Deposit</option>
-          </select>
-        </div>
-        <div class="form-group" id="group-onetime-ext-name" style="display: none;">
-          <label>Investor Full Name</label>
-          <input type="text" id="input-onetime-ext-name" placeholder="Enter investor full name">
-        </div>
-        <div class="form-group">
-          <label>Investment Scheme / Title</label>
-          <input type="text" id="input-onetime-title" placeholder="e.g. 1-Year Fixed Capital Deposit" value="1-Year Fixed Capital Growth Deposit">
-        </div>
-        <div class="form-group">
-          <label>One-Time Amount (₹)</label>
-          <input type="number" id="input-onetime-amt" placeholder="e.g. 50000" step="1000" value="50000">
-        </div>
-        <div class="form-group">
-          <label>Interest Rate (% per annum)</label>
-          <input type="number" id="input-onetime-rate" value="8.0" step="0.1" min="0" max="100">
-          <div class="preset-pills-row">
-            <span class="preset-pill onetime-rate-pill" data-rate="6.0">6%</span>
-            <span class="preset-pill onetime-rate-pill" data-rate="7.5">7.5%</span>
-            <span class="preset-pill onetime-rate-pill active" data-rate="8.0">8%</span>
-            <span class="preset-pill onetime-rate-pill" data-rate="9.0">9%</span>
-            <span class="preset-pill onetime-rate-pill" data-rate="10.0">10%</span>
-            <span class="preset-pill onetime-rate-pill" data-rate="12.0">12%</span>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Time Period / Tenure (Months)</label>
-          <input type="number" id="input-onetime-tenure" value="12" min="1" max="360">
-          <div class="preset-pills-row">
-            <span class="preset-pill onetime-tenure-pill" data-tenure="6">6 Mo</span>
-            <span class="preset-pill onetime-tenure-pill active" data-tenure="12">12 Mo</span>
-            <span class="preset-pill onetime-tenure-pill" data-tenure="24">24 Mo</span>
-            <span class="preset-pill onetime-tenure-pill" data-tenure="36">36 Mo</span>
-            <span class="preset-pill onetime-tenure-pill" data-tenure="60">60 Mo</span>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Investment Start Date</label>
-          <input type="date" id="input-onetime-date" value="${getTodayDate()}">
-        </div>
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label>Optional Terms &amp; Notes</label>
-          <input type="text" id="input-onetime-notes" placeholder="e.g. Fixed tenure capital deposit, paid at maturity">
-        </div>
-      </div>
-
-      <!-- Live Calculation Projection Box -->
-      <div class="preview-calc-box" id="onetime-calc-preview">
-        <div class="preview-calc-item">
-          <div class="calc-label">One-Time Principal</div>
-          <div class="calc-val" id="prev-principal">₹50,000</div>
-        </div>
-        <div class="preview-calc-item">
-          <div class="calc-label">Calculated Interest</div>
-          <div class="calc-val ok" id="prev-interest">+₹4,000</div>
-        </div>
-        <div class="preview-calc-item">
-          <div class="calc-label">Projected Maturity Value</div>
-          <div class="calc-val" id="prev-maturity">₹54,000</div>
-        </div>
-        <div class="preview-calc-item">
-          <div class="calc-label">Maturity Date</div>
-          <div class="calc-val" id="prev-maturity-date">${addMonths(getTodayDate(), 12)}</div>
-        </div>
-      </div>
-
-      <div style="margin-top: 16px;">
-        <button class="btn-primary" id="btn-add-onetime-inv" style="width: 100%;">
-          💎 Record One-Time Investment
-        </button>
-      </div>
-    </div>
-
-    <!-- One-Time Investments Portfolio Table -->
-    <div class="panel">
-      <div class="panel-header">
-        <div class="panel-title">💎 One-Time Fixed Deposits &amp; Term Investments</div>
-        <span class="badge badge-info">${oneTimeInvs.length} Recorded</span>
-      </div>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Investor / Member</th>
-              <th>Scheme / Title</th>
-              <th>Start Date</th>
-              <th class="t-right">Principal (₹)</th>
-              <th class="t-right">Interest Rate</th>
-              <th class="t-right">Tenure</th>
-              <th>Maturity Date</th>
-              <th class="t-right">Expected Return (₹)</th>
-              <th>Status</th>
-              ${isAdmin ? '<th style="text-align: center;">Actions</th>' : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${oneTimeInvs.map(inv => {
-              const ret = calculateOneTimeInvestmentReturn(inv);
-              return `
-                <tr>
-                  <td>
-                    <strong>${escapeHTML(inv.investorName)}</strong>
-                    ${inv.investorId ? `<span class="badge badge-neutral" style="font-size: 10px; margin-left: 4px;">#${inv.investorId}</span>` : ''}
-                  </td>
-                  <td>${escapeHTML(inv.title || 'Term Deposit')}</td>
-                  <td>${inv.startDate || '—'}</td>
-                  <td class="t-right"><strong>${formatCurrency(inv.amount)}</strong></td>
-                  <td class="t-right"><span class="badge badge-ok">${inv.interestRate}% p.a.</span></td>
-                  <td class="t-right">${inv.tenureMonths} Months</td>
-                  <td>${ret.maturityDate}</td>
-                  <td class="t-right">
-                    <strong>${formatCurrency(ret.maturityAmount)}</strong>
-                    <div style="font-size: 11px; color: var(--gold-main); font-weight: 600;">+${formatCurrency(ret.interestEarned)} int</div>
-                  </td>
-                  <td>
-                    <span class="badge ${ret.isMatured ? 'badge-ok' : 'badge-info'}">
-                      ${ret.isMatured ? '✓ Matured' : '⏳ Active'}
-                    </span>
-                  </td>
-                  ${isAdmin ? `
-                    <td style="text-align: center; white-space: nowrap;">
-                      <button class="btn-sm btn-gold btn-edit-onetime" data-id="${inv.id}" title="Edit One-Time Investment details">
-                        ✏️ Edit
-                      </button>
-                      <button class="btn-sm btn-danger btn-del-onetime" data-id="${inv.id}" title="Delete Investment">
-                        ✕
-                      </button>
-                    </td>
-                  ` : ''}
-                </tr>
-              `;
-            }).join('') || '<tr><td colspan="10" style="text-align:center;">No one-time investments recorded yet</td></tr>'}
-          </tbody>
-        </table>
       </div>
     </div>
 
@@ -2390,17 +2037,6 @@ function renderRemindersView() {
 function attachViewListeners() {
   const isAdmin = state.isAdmin();
 
-  // Quick navigation to One-Time Investments
-  $('btn-goto-onetime-inv')?.addEventListener('click', () => {
-    activeTab = 'Investments';
-    invSubView = 'investments';
-    try {
-      sessionStorage.setItem('sumukha_active_tab', 'Investments');
-      sessionStorage.setItem('sumukha_inv_subview', 'investments');
-    } catch (e) {}
-    render();
-  });
-
   // Sub-Navigation Switcher (Investments <-> Expense Calculator)
   $('btn-subnav-investments')?.addEventListener('click', () => {
     invSubView = 'investments';
@@ -2411,51 +2047,6 @@ function attachViewListeners() {
     invSubView = 'expenses';
     sessionStorage.setItem('sumukha_inv_subview', 'expenses');
     renderActiveTab();
-  });
-
-  // One-Time Investments Live Calculator Preview Handlers (Available to all)
-  function updateOneTimePreview() {
-    const amt = Number($('input-onetime-amt')?.value || 0);
-    const rate = Number($('input-onetime-rate')?.value || 0);
-    const tenure = Number($('input-onetime-tenure')?.value || 12);
-    const dt = $('input-onetime-date')?.value || getTodayDate();
-    const ret = calculateOneTimeInvestmentReturn({ amount: amt, interestRate: rate, tenureMonths: tenure, startDate: dt });
-    if ($('prev-principal')) $('prev-principal').textContent = formatCurrency(ret.principal);
-    if ($('prev-interest')) $('prev-interest').textContent = '+' + formatCurrency(ret.interestEarned);
-    if ($('prev-maturity')) $('prev-maturity').textContent = formatCurrency(ret.maturityAmount);
-    if ($('prev-maturity-date')) $('prev-maturity-date').textContent = ret.maturityDate;
-  }
-
-  $('input-onetime-amt')?.addEventListener('input', updateOneTimePreview);
-  $('input-onetime-rate')?.addEventListener('input', updateOneTimePreview);
-  $('input-onetime-tenure')?.addEventListener('input', updateOneTimePreview);
-  $('input-onetime-date')?.addEventListener('input', updateOneTimePreview);
-
-  $('select-onetime-member')?.addEventListener('change', (e) => {
-    const groupExt = $('group-onetime-ext-name');
-    if (groupExt) groupExt.style.display = e.target.value === 'external' ? 'block' : 'none';
-  });
-
-  document.querySelectorAll('.onetime-rate-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      document.querySelectorAll('.onetime-rate-pill').forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      if ($('input-onetime-rate')) {
-        $('input-onetime-rate').value = pill.dataset.rate;
-        updateOneTimePreview();
-      }
-    });
-  });
-
-  document.querySelectorAll('.onetime-tenure-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      document.querySelectorAll('.onetime-tenure-pill').forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      if ($('input-onetime-tenure')) {
-        $('input-onetime-tenure').value = pill.dataset.tenure;
-        updateOneTimePreview();
-      }
-    });
   });
 
   // Expense Calculator & Splitter Live Preview Handlers (Available to all)
@@ -2615,52 +2206,6 @@ function attachViewListeners() {
     });
     document.querySelectorAll('.btn-del-loan').forEach(b => {
       b.addEventListener('click', (e) => handleDeleteLoan(e.target.dataset.id));
-    });
-
-    // One-Time Investments Handlers (Admin Only)
-    $('btn-open-add-onetime-modal')?.addEventListener('click', () => {
-      openAddOneTimeInvestmentModal();
-    });
-    $('btn-add-onetime-inv')?.addEventListener('click', handleAddOneTimeInvestment);
-
-    document.querySelectorAll('.btn-edit-onetime').forEach(b => {
-      b.addEventListener('click', (e) => {
-        openEditOneTimeInvestmentModal(Number(e.currentTarget.dataset.id));
-      });
-    });
-
-    document.querySelectorAll('.btn-del-onetime').forEach(b => {
-      b.addEventListener('click', (e) => {
-        handleDeleteOneTimeInvestment(Number(e.currentTarget.dataset.id));
-      });
-    });
-
-    document.querySelectorAll('.btn-edit-member-onetime').forEach(b => {
-      b.addEventListener('click', (e) => {
-        openAddOneTimeInvestmentModal(Number(e.currentTarget.dataset.mid), e.currentTarget.dataset.mname);
-      });
-    });
-
-    // Dedicated One-Time Investment Members Handlers (Admin Only)
-    $('btn-add-onetime-member')?.addEventListener('click', openAddOneTimeMemberModal);
-
-    document.querySelectorAll('.btn-add-deposit-for-member').forEach(b => {
-      b.addEventListener('click', (e) => {
-        openAddOneTimeInvestmentModal(Number(e.currentTarget.dataset.id), e.currentTarget.dataset.name);
-      });
-    });
-
-    document.querySelectorAll('.btn-edit-onetime-member').forEach(b => {
-      b.addEventListener('click', (e) => {
-        openEditOneTimeMemberModal(Number(e.currentTarget.dataset.id));
-      });
-    });
-
-    document.querySelectorAll('.btn-del-onetime-member').forEach(b => {
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleDeleteOneTimeMember(Number(e.currentTarget.dataset.id), e.currentTarget.dataset.name);
-      });
     });
 
     // Expense Tracker Deletion Handlers (ADMIN ONLY)
@@ -2925,230 +2470,6 @@ async function handleDeleteInvestment(id) {
   });
 }
 
-// One-Time Investments Handlers
-async function handleAddOneTimeInvestment() {
-  const selectMember = $('select-onetime-member');
-  if (!selectMember) return;
-  const isExt = selectMember.value === 'external';
-  let investorId = isExt ? null : Number(selectMember.value);
-  let investorName = '';
-
-  if (isExt) {
-    investorName = ($('input-onetime-ext-name')?.value || '').trim();
-    if (!investorName) return showToast('Please enter the external investor full name.', 'warning');
-  } else {
-    const mem = state.data.members.find(m => m.id === investorId);
-    investorName = mem ? mem.name : `Member #${investorId}`;
-  }
-
-  const title = ($('input-onetime-title')?.value || '').trim() || 'One-Time Term Investment';
-  const amount = Number($('input-onetime-amt')?.value);
-  const interestRate = Number($('input-onetime-rate')?.value);
-  const tenureMonths = Number($('input-onetime-tenure')?.value);
-  const startDate = $('input-onetime-date')?.value || getTodayDate();
-  const notes = ($('input-onetime-notes')?.value || '').trim();
-
-  if (!amount || amount <= 0) {
-    return showToast('Please specify a valid one-time investment amount.', 'warning');
-  }
-  if (isNaN(interestRate) || interestRate < 0) {
-    return showToast('Please specify a valid annual interest rate (%).', 'warning');
-  }
-  if (!tenureMonths || tenureMonths <= 0) {
-    return showToast('Please specify a valid time period in months.', 'warning');
-  }
-
-  await state.addOneTimeInvestment({
-    investorId,
-    investorName,
-    title,
-    amount,
-    interestRate,
-    tenureMonths,
-    startDate,
-    status: 'Active',
-    notes
-  });
-
-  showToast(`One-time investment of ${formatCurrency(amount)} recorded for ${investorName}!`, 'success');
-  renderActiveTab();
-}
-
-function handleDeleteOneTimeInvestment(id) {
-  if (!state.isAdmin()) {
-    showToast('Permission denied: Only administrators can delete one-time investments.', 'error');
-    return;
-  }
-  const numId = Number(id);
-  const inv = (state.data.oneTimeInvs || []).find(i => Number(i.id) === numId);
-  const invTitle = inv ? `${inv.investorName} - ${inv.title || 'Term Deposit'}` : 'this investment record';
-
-  showConfirmModal({
-    title: 'Delete One-Time Investment',
-    message: `Are you sure you want to delete <strong>${escapeHTML(invTitle)}</strong>? This action will update the portfolio.`,
-    confirmText: 'Delete',
-    isDanger: true,
-    onConfirm: async () => {
-      const res = await state.deleteOneTimeInvestment(numId);
-      showToast(res?.message || 'One-time investment record removed.', 'info');
-      render();
-    }
-  });
-}
-
-function openEditOneTimeInvestmentModal(id) {
-  const inv = (state.data.oneTimeInvs || []).find(i => i.id === Number(id));
-  if (!inv) return showToast('Investment record not found.', 'warning');
-
-  const modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  modal.innerHTML = `
-    <div class="modal-content" style="max-width: 540px;">
-      <div class="modal-header">
-        <div class="modal-title">
-          <span>💎</span>
-          <span>Edit One-Time Investment</span>
-        </div>
-        <button class="modal-close-btn" id="btn-close-edit-onetime">✕</button>
-      </div>
-
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Administrator controls: modify investor, principal, interest rate, tenure period, and status.
-      </p>
-
-      <form id="form-edit-onetime" onsubmit="return false;">
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Investor / Beneficiary Name:</label>
-          <input type="text" id="edit-onetime-name" value="${escapeHTML(inv.investorName)}" required style="width: 100%;">
-        </div>
-
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Scheme Title / Description:</label>
-          <input type="text" id="edit-onetime-title" value="${escapeHTML(inv.title || '')}" style="width: 100%;">
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Principal Amount (₹):</label>
-            <input type="number" id="edit-onetime-amt" value="${inv.amount}" step="500" min="1" required style="width: 100%;">
-          </div>
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Interest Rate (% p.a.):</label>
-            <input type="number" id="edit-onetime-rate" value="${inv.interestRate}" step="0.1" min="0" max="100" required style="width: 100%;">
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Tenure Period (Months):</label>
-            <input type="number" id="edit-onetime-tenure" value="${inv.tenureMonths}" min="1" max="360" required style="width: 100%;">
-          </div>
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Start Date:</label>
-            <input type="date" id="edit-onetime-date" value="${inv.startDate || getTodayDate()}" required style="width: 100%;">
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Status:</label>
-            <select id="edit-onetime-status" style="width: 100%;">
-              <option value="Active" ${inv.status === 'Active' ? 'selected' : ''}>Active</option>
-              <option value="Matured" ${inv.status === 'Matured' ? 'selected' : ''}>Matured</option>
-              <option value="Closed" ${inv.status === 'Closed' ? 'selected' : ''}>Closed / Paid</option>
-              <option value="Foreclosed" ${inv.status === 'Foreclosed' ? 'selected' : ''}>Foreclosed</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Notes / Terms:</label>
-            <input type="text" id="edit-onetime-notes" value="${escapeHTML(inv.notes || '')}" placeholder="Optional notes" style="width: 100%;">
-          </div>
-        </div>
-
-        <!-- Live Calculation Preview in Modal -->
-        <div class="preview-calc-box" id="edit-calc-preview" style="margin-bottom: 18px;">
-          <div class="preview-calc-item">
-            <div class="calc-label">Calculated Interest</div>
-            <div class="calc-val ok" id="modal-prev-interest">—</div>
-          </div>
-          <div class="preview-calc-item">
-            <div class="calc-label">Maturity Value</div>
-            <div class="calc-val" id="modal-prev-maturity">—</div>
-          </div>
-          <div class="preview-calc-item">
-            <div class="calc-label">Maturity Date</div>
-            <div class="calc-val" id="modal-prev-date">—</div>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-sm" id="btn-cancel-edit-onetime">Cancel</button>
-          <button type="button" class="btn-primary" id="btn-save-edit-onetime">💾 Save Changes</button>
-        </div>
-      </form>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  const amtInput = modal.querySelector('#edit-onetime-amt');
-  const rateInput = modal.querySelector('#edit-onetime-rate');
-  const tenureInput = modal.querySelector('#edit-onetime-tenure');
-  const dateInput = modal.querySelector('#edit-onetime-date');
-
-  function updateModalCalcPreview() {
-    const p = Number(amtInput.value || 0);
-    const r = Number(rateInput.value || 0);
-    const m = Number(tenureInput.value || 12);
-    const dt = dateInput.value || getTodayDate();
-    const ret = calculateOneTimeInvestmentReturn({ amount: p, interestRate: r, tenureMonths: m, startDate: dt });
-    
-    modal.querySelector('#modal-prev-interest').textContent = '+' + formatCurrency(ret.interestEarned);
-    modal.querySelector('#modal-prev-maturity').textContent = formatCurrency(ret.maturityAmount);
-    modal.querySelector('#modal-prev-date').textContent = ret.maturityDate;
-  }
-
-  [amtInput, rateInput, tenureInput, dateInput].forEach(inp => {
-    inp.addEventListener('input', updateModalCalcPreview);
-  });
-  updateModalCalcPreview();
-
-  const close = () => modal.remove();
-  modal.querySelector('#btn-close-edit-onetime').onclick = close;
-  modal.querySelector('#btn-cancel-edit-onetime').onclick = close;
-
-  modal.querySelector('#btn-save-edit-onetime').onclick = async () => {
-    const investorName = modal.querySelector('#edit-onetime-name').value.trim();
-    const title = modal.querySelector('#edit-onetime-title').value.trim();
-    const amount = Number(amtInput.value);
-    const interestRate = Number(rateInput.value);
-    const tenureMonths = Number(tenureInput.value);
-    const startDate = dateInput.value;
-    const status = modal.querySelector('#edit-onetime-status').value;
-    const notes = modal.querySelector('#edit-onetime-notes').value.trim();
-
-    if (!investorName) return showToast('Please specify the investor name.', 'warning');
-    if (!amount || amount <= 0) return showToast('Please specify a valid principal amount.', 'warning');
-    if (isNaN(interestRate) || interestRate < 0) return showToast('Please specify a valid interest rate.', 'warning');
-    if (!tenureMonths || tenureMonths <= 0) return showToast('Please specify a valid tenure in months.', 'warning');
-
-    await state.updateOneTimeInvestment(id, {
-      investorName,
-      title,
-      amount,
-      interestRate,
-      tenureMonths,
-      startDate,
-      status,
-      notes
-    });
-
-    close();
-    showToast('One-time investment updated successfully!', 'success');
-    renderActiveTab();
-  };
-}
-
 async function handleDeleteMember(memberId, memberName) {
   if (!state.isAdmin()) {
     showToast('Only administrators can delete members.', 'warning');
@@ -3286,310 +2607,6 @@ function handleDeleteExpenseMember(id, name) {
       }
     }
   });
-}
-
-function openAddOneTimeMemberModal() {
-  const modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  modal.innerHTML = `
-    <div class="modal-content" style="max-width: 480px;">
-      <div class="modal-header">
-        <div class="modal-title">💎 Add One-Time Investment Investor</div>
-        <button class="modal-close-btn" id="btn-close-add-otm">✕</button>
-      </div>
-
-      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
-        Add an investor or member eligible for One-Time Fixed/Term Deposits. This list is independent from regular monthly society members.
-      </p>
-
-      <form id="form-add-otm" onsubmit="return false;">
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Investor Full Name *</label>
-          <input type="text" id="input-otm-name" placeholder="e.g. Suresh Kumar" required style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Contact Phone</label>
-          <input type="tel" id="input-otm-phone" placeholder="e.g. 9876543210" style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Email Address</label>
-          <input type="email" id="input-otm-email" placeholder="e.g. suresh@example.com" style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label style="font-size: 12px; font-weight: bold;">Optional Notes / Reference</label>
-          <input type="text" id="input-otm-notes" placeholder="e.g. External term investor, PAN verified" style="width: 100%;">
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-sm" id="btn-cancel-add-otm">Cancel</button>
-          <button type="button" class="btn-primary" id="btn-save-add-otm">➕ Add Investor</button>
-        </div>
-      </form>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  const close = () => modal.remove();
-  modal.querySelector('#btn-close-add-otm').onclick = close;
-  modal.querySelector('#btn-cancel-add-otm').onclick = close;
-
-  modal.querySelector('#btn-save-add-otm').onclick = async () => {
-    const name = modal.querySelector('#input-otm-name').value.trim();
-    const phone = modal.querySelector('#input-otm-phone').value.trim();
-    const email = modal.querySelector('#input-otm-email').value.trim();
-    const notes = modal.querySelector('#input-otm-notes').value.trim();
-
-    if (!name) {
-      showToast('Please enter investor\'s full name.', 'warning');
-      return;
-    }
-
-    try {
-      const newM = await state.addOneTimeMember({
-        name,
-        phone,
-        email,
-        notes
-      });
-      close();
-      showToast(`Investor "${newM.name}" added to One-Time Investments!`, 'success');
-      renderActiveTab();
-    } catch (err) {
-      showToast('Failed to add investor: ' + (err.message || 'Unknown error'), 'error');
-    }
-  };
-}
-
-function openEditOneTimeMemberModal(id) {
-  const members = state.getOneTimeMembers();
-  const m = members.find(item => item.id === Number(id));
-  if (!m) return showToast('Investor not found.', 'warning');
-
-  const modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  modal.innerHTML = `
-    <div class="modal-content" style="max-width: 480px;">
-      <div class="modal-header">
-        <div class="modal-title">✏️ Edit Investor Profile</div>
-        <button class="modal-close-btn" id="btn-close-edit-otm">✕</button>
-      </div>
-
-      <form id="form-edit-otm" onsubmit="return false;">
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Investor Full Name *</label>
-          <input type="text" id="edit-otm-name" value="${escapeHTML(m.name)}" required style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Contact Phone</label>
-          <input type="tel" id="edit-otm-phone" value="${escapeHTML(m.phone || '')}" style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Email Address</label>
-          <input type="email" id="edit-otm-email" value="${escapeHTML(m.email || '')}" style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label style="font-size: 12px; font-weight: bold;">Notes / Reference</label>
-          <input type="text" id="edit-otm-notes" value="${escapeHTML(m.notes || '')}" style="width: 100%;">
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-sm" id="btn-cancel-edit-otm">Cancel</button>
-          <button type="button" class="btn-primary" id="btn-save-edit-otm">💾 Save Changes</button>
-        </div>
-      </form>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  const close = () => modal.remove();
-  modal.querySelector('#btn-close-edit-otm').onclick = close;
-  modal.querySelector('#btn-cancel-edit-otm').onclick = close;
-
-  modal.querySelector('#btn-save-edit-otm').onclick = async () => {
-    const name = modal.querySelector('#edit-otm-name').value.trim();
-    const phone = modal.querySelector('#edit-otm-phone').value.trim();
-    const email = modal.querySelector('#edit-otm-email').value.trim();
-    const notes = modal.querySelector('#edit-otm-notes').value.trim();
-
-    if (!name) return showToast('Investor name cannot be empty.', 'warning');
-
-    await state.updateOneTimeMember(id, { name, phone, email, notes });
-    close();
-    showToast(`Investor "${name}" updated successfully!`, 'success');
-    renderActiveTab();
-  };
-}
-
-function handleDeleteOneTimeMember(id, name) {
-  if (!state.isAdmin()) {
-    showToast('Permission denied: Only administrators can delete one-time investment investors.', 'error');
-    return;
-  }
-  const numId = Number(id);
-  const activeInvs = (state.data.oneTimeInvs || []).filter(i => (Number(i.investorId) === numId || i.investorName === name) && i.status !== 'Closed');
-  let extraWarn = '';
-  if (activeInvs.length > 0) {
-    const totalActive = activeInvs.reduce((s, i) => s + Number(i.amount || 0), 0);
-    extraWarn = `<br><br><span style="color: var(--danger); font-weight: bold;">⚠️ WARNING: This investor has ${activeInvs.length} active term deposits totaling ${formatCurrency(totalActive)}!</span>`;
-  }
-
-  showConfirmModal({
-    title: 'Delete One-Time Investment Investor',
-    message: `Are you sure you want to delete investor <strong>${escapeHTML(name)}</strong> (#${numId}) from One-Time Investments? This does not modify the Co-Op Society member directory.${extraWarn}`,
-    confirmText: 'Delete Investor',
-    isDanger: true,
-    onConfirm: async () => {
-      const res = await state.deleteOneTimeMember(numId);
-      if (res.success) {
-        showToast(res.message, 'success');
-        render();
-      } else {
-        showToast(res.message, 'error');
-      }
-    }
-  });
-}
-
-function openAddOneTimeInvestmentModal(preselectedMemberId = null, preselectedMemberName = '') {
-  const modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  const otMembers = state.getOneTimeMembers();
-
-  modal.innerHTML = `
-    <div class="modal-content" style="max-width: 520px;">
-      <div class="modal-header">
-        <div class="modal-title">
-          <span>💎</span>
-          <span>Record One-Time Investment (Term / Fixed Deposit)</span>
-        </div>
-        <button class="modal-close-btn" id="btn-close-add-mem-onetime">✕</button>
-      </div>
-
-      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
-        Record a standalone lump-sum investment with fixed interest rate and maturity period.
-      </p>
-
-      <form id="form-add-mem-onetime" onsubmit="return false;">
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Select Investor / Member:</label>
-          <select id="add-mem-onetime-select-member" style="width: 100%;">
-            ${otMembers.map(m => `
-              <option value="${m.id}" data-name="${escapeHTML(m.name)}" ${preselectedMemberId == m.id || preselectedMemberName == m.name ? 'selected' : ''}>
-                👤 ${escapeHTML(m.name)} (Investor #${m.id})
-              </option>
-            `).join('')}
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size: 12px; font-weight: bold;">Investment Scheme Title / Reference:</label>
-          <input type="text" id="add-mem-onetime-title" value="Cooperative Capital Term Deposit" style="width: 100%;">
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Principal Amount (₹):</label>
-            <input type="number" id="add-mem-onetime-amt" value="50000" step="1000" min="1" required style="width: 100%;">
-          </div>
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Interest Rate (% p.a.):</label>
-            <input type="number" id="add-mem-onetime-rate" value="8.0" step="0.1" min="0" required style="width: 100%;">
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Time Period (Months):</label>
-            <input type="number" id="add-mem-onetime-tenure" value="12" min="1" required style="width: 100%;">
-          </div>
-          <div class="form-group">
-            <label style="font-size: 12px; font-weight: bold;">Start Date:</label>
-            <input type="date" id="add-mem-onetime-date" value="${getTodayDate()}" required style="width: 100%;">
-          </div>
-        </div>
-
-        <!-- Live Projection Preview -->
-        <div class="preview-calc-box" id="add-onetime-calc-preview" style="margin-bottom: 16px;">
-          <div class="preview-calc-item">
-            <div class="calc-label">Calculated Interest</div>
-            <div class="calc-val ok" id="add-modal-prev-interest">+₹4,000</div>
-          </div>
-          <div class="preview-calc-item">
-            <div class="calc-label">Maturity Value</div>
-            <div class="calc-val" id="add-modal-prev-maturity">₹54,000</div>
-          </div>
-          <div class="preview-calc-item">
-            <div class="calc-label">Maturity Date</div>
-            <div class="calc-val" id="add-modal-prev-date">${addMonths(getTodayDate(), 12)}</div>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-sm" id="btn-cancel-add-mem-onetime">Cancel</button>
-          <button type="button" class="btn-primary" id="btn-submit-add-mem-onetime">💎 Record Investment</button>
-        </div>
-      </form>
-    </div>
-  `;
-  document.body.appendChild(modal);
-
-  const amtInput = modal.querySelector('#add-mem-onetime-amt');
-  const rateInput = modal.querySelector('#add-mem-onetime-rate');
-  const tenureInput = modal.querySelector('#add-mem-onetime-tenure');
-  const dateInput = modal.querySelector('#add-mem-onetime-date');
-
-  function updateAddCalcPreview() {
-    const p = Number(amtInput.value || 0);
-    const r = Number(rateInput.value || 0);
-    const m = Number(tenureInput.value || 12);
-    const dt = dateInput.value || getTodayDate();
-    const ret = calculateOneTimeInvestmentReturn({ amount: p, interestRate: r, tenureMonths: m, startDate: dt });
-    
-    modal.querySelector('#add-modal-prev-interest').textContent = '+' + formatCurrency(ret.interestEarned);
-    modal.querySelector('#add-modal-prev-maturity').textContent = formatCurrency(ret.maturityAmount);
-    modal.querySelector('#add-modal-prev-date').textContent = ret.maturityDate;
-  }
-
-  [amtInput, rateInput, tenureInput, dateInput].forEach(inp => {
-    inp.addEventListener('input', updateAddCalcPreview);
-  });
-  updateAddCalcPreview();
-
-  const close = () => modal.remove();
-  modal.querySelector('#btn-close-add-mem-onetime').onclick = close;
-  modal.querySelector('#btn-cancel-add-mem-onetime').onclick = close;
-
-  modal.querySelector('#btn-submit-add-mem-onetime').onclick = async () => {
-    const selectMem = modal.querySelector('#add-mem-onetime-select-member');
-    const selectedOpt = selectMem.options[selectMem.selectedIndex];
-    const memberId = Number(selectMem.value);
-    const memberName = selectedOpt ? selectedOpt.getAttribute('data-name') : 'Investor';
-
-    const title = modal.querySelector('#add-mem-onetime-title').value.trim();
-    const amount = Number(modal.querySelector('#add-mem-onetime-amt').value);
-    const interestRate = Number(modal.querySelector('#add-mem-onetime-rate').value);
-    const tenureMonths = Number(modal.querySelector('#add-mem-onetime-tenure').value);
-    const startDate = modal.querySelector('#add-mem-onetime-date').value;
-
-    if (!amount || amount <= 0) return showToast('Please enter a valid principal amount.', 'warning');
-
-    await state.addOneTimeInvestment({
-      investorId: memberId,
-      investorName: memberName,
-      title,
-      amount,
-      interestRate,
-      tenureMonths,
-      startDate,
-      status: 'Active'
-    });
-
-    close();
-    showToast(`One-time investment recorded for ${memberName}!`, 'success');
-    render();
-  };
 }
 
 // Expense Calculator & Splitter Handlers
@@ -4099,9 +3116,6 @@ function openEditMemberModal(memberId) {
   const member = state.data.members.find(m => m.id === Number(memberId));
   if (!member) return showToast('Member profile not found.', 'warning');
 
-  const mOneTimes = state.getMemberOneTimeInvestments(member.id);
-  const primaryOneTime = mOneTimes[0];
-
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   modal.innerHTML = `
@@ -4117,7 +3131,7 @@ function openEditMemberModal(memberId) {
       </div>
 
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Modify profile details, monthly commitment, and optional one-time investment options.
+        Modify profile details and monthly savings commitment.
       </p>
 
       <form id="form-edit-member" onsubmit="return false;">
@@ -4157,38 +3171,6 @@ function openEditMemberModal(memberId) {
           <span style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">Password used to sign into the administration console.</span>
         </div>
 
-        <!-- One-Time Investment Configuration Section -->
-        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-color);">
-          <div style="font-size: 13px; font-weight: bold; color: var(--navy-blue); margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-            <span>💎</span> One-Time Investment (Fixed / Term Deposit)
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
-            Independent capital deposit with fixed interest rate and tenure period (not monthly contribution).
-          </p>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-            <div class="form-group">
-              <label style="font-size: 11.5px; font-weight: bold;">One-Time Principal (₹):</label>
-              <input type="number" id="edit-mem-onetime-amt" value="${primaryOneTime ? primaryOneTime.amount : ''}" placeholder="e.g. 50000" style="width: 100%;">
-            </div>
-            <div class="form-group">
-              <label style="font-size: 11.5px; font-weight: bold;">Interest Rate (% p.a.):</label>
-              <input type="number" id="edit-mem-onetime-rate" value="${primaryOneTime ? primaryOneTime.interestRate : 8.0}" step="0.1" min="0" style="width: 100%;">
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-            <div class="form-group">
-              <label style="font-size: 11.5px; font-weight: bold;">Time Period (Months):</label>
-              <input type="number" id="edit-mem-onetime-tenure" value="${primaryOneTime ? primaryOneTime.tenureMonths : 12}" min="1" style="width: 100%;">
-            </div>
-            <div class="form-group">
-              <label style="font-size: 11.5px; font-weight: bold;">Start Date:</label>
-              <input type="date" id="edit-mem-onetime-date" value="${primaryOneTime ? (primaryOneTime.startDate || getTodayDate()) : getTodayDate()}" style="width: 100%;">
-            </div>
-          </div>
-        </div>
-
         <div class="modal-footer" style="margin-top: 18px;">
           <button type="button" class="btn-sm" id="btn-cancel-edit-mem">Cancel</button>
           <button type="button" class="btn-primary" id="btn-save-member-db">💾 Save to Database</button>
@@ -4226,35 +3208,6 @@ function openEditMemberModal(memberId) {
     }
 
     const res = await state.updateMember(member.id, payload);
-
-    // Handle One-Time Investment
-    const oneTimeAmt = Number(modal.querySelector('#edit-mem-onetime-amt').value);
-    const oneTimeRate = Number(modal.querySelector('#edit-mem-onetime-rate').value);
-    const oneTimeTenure = Number(modal.querySelector('#edit-mem-onetime-tenure').value);
-    const oneTimeDate = modal.querySelector('#edit-mem-onetime-date').value;
-
-    if (oneTimeAmt > 0) {
-      if (primaryOneTime) {
-        await state.updateOneTimeInvestment(primaryOneTime.id, {
-          investorName: name,
-          amount: oneTimeAmt,
-          interestRate: oneTimeRate,
-          tenureMonths: oneTimeTenure,
-          startDate: oneTimeDate
-        });
-      } else {
-        await state.addOneTimeInvestment({
-          investorId: member.id,
-          investorName: name,
-          title: 'Member Fixed Capital Deposit',
-          amount: oneTimeAmt,
-          interestRate: oneTimeRate,
-          tenureMonths: oneTimeTenure,
-          startDate: oneTimeDate,
-          status: 'Active'
-        });
-      }
-    }
 
     modal.remove();
     showToast(res.message || 'Member profile updated successfully!', res.success ? 'success' : 'warning');
@@ -5064,4 +4017,3 @@ window.setAppMode = (mode) => {
 };
 
 window.openAddExpenseMemberModal = openAddExpenseMemberModal;
-window.openAddOneTimeInvestmentModal = openAddOneTimeInvestmentModal;

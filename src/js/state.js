@@ -126,20 +126,6 @@ export const INITIAL_SNAPSHOT = {
     }
   ],
   invs: [],
-  oneTimeInvs: [
-    {
-      id: 1791553000001,
-      investorId: 2,
-      investorName: "Kiran",
-      title: "Cooperative Capital Growth Term Deposit",
-      amount: 50000,
-      interestRate: 8.5,
-      tenureMonths: 12,
-      startDate: "2026-08-01",
-      status: "Active",
-      notes: "Special 1-year member capital investment"
-    }
-  ],
   expenses: [
     {
       id: 1791554000001,
@@ -172,21 +158,6 @@ export const INITIAL_SNAPSHOT = {
   ],
   expenseSettlements: [],
   expenseMembers: [
-    { id: 1, name: "Adith", email: "adith@example.com", phone: "+91 98765 43210" },
-    { id: 2, name: "Kiran", email: "kiran@example.com", phone: "+91 98765 43211" },
-    { id: 3, name: "Madhusudhan", email: "madhusudhan@example.com", phone: "+91 98765 43212" },
-    { id: 4, name: "Manohar", email: "manohar@example.com", phone: "+91 98765 43213" },
-    { id: 5, name: "Muniraj", email: "muniraj@example.com", phone: "+91 98765 43214" },
-    { id: 6, name: "Naveen", email: "naveenkumarm6563@gmail.com", phone: "8951264083" },
-    { id: 7, name: "Prakash", email: "prakash@example.com", phone: "+91 98765 43216" },
-    { id: 8, name: "Ram Dorai", email: "ramdorai@example.com", phone: "+91 98765 43217" },
-    { id: 9, name: "Rakshith", email: "rakshith@example.com", phone: "+91 98765 43218" },
-    { id: 10, name: "Sagar", email: "mysagar95@gmail.com", phone: "8892983068" },
-    { id: 11, name: "Tejas", email: "tejas@example.com", phone: "+91 98765 43220" },
-    { id: 12, name: "Varun", email: "varun@example.com", phone: "+91 98765 43221" },
-    { id: 13, name: "Virata Yashwanth", email: "yashwanth@example.com", phone: "+91 98765 43222" }
-  ],
-  oneTimeMembers: [
     { id: 1, name: "Adith", email: "adith@example.com", phone: "+91 98765 43210" },
     { id: 2, name: "Kiran", email: "kiran@example.com", phone: "+91 98765 43211" },
     { id: 3, name: "Madhusudhan", email: "madhusudhan@example.com", phone: "+91 98765 43212" },
@@ -256,9 +227,8 @@ export class AppState {
           parsed.contribs = Array.isArray(parsed.contribs) ? parsed.contribs : [];
           parsed.loans = Array.isArray(parsed.loans) ? parsed.loans : [];
           parsed.invs = Array.isArray(parsed.invs) ? parsed.invs : [];
-          parsed.oneTimeInvs = Array.isArray(parsed.oneTimeInvs)
-            ? parsed.oneTimeInvs
-            : JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.oneTimeInvs));
+          delete parsed.oneTimeInvs;
+          delete parsed.oneTimeMembers;
           parsed.expenses = Array.isArray(parsed.expenses)
             ? parsed.expenses
             : JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.expenses));
@@ -266,9 +236,6 @@ export class AppState {
           parsed.expenseMembers = Array.isArray(parsed.expenseMembers)
             ? parsed.expenseMembers
             : JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.expenseMembers));
-          parsed.oneTimeMembers = Array.isArray(parsed.oneTimeMembers)
-            ? parsed.oneTimeMembers
-            : JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.oneTimeMembers));
           parsed.monthly = Number(parsed.monthly) || 10000;
 
           // Migrate and persist to v4 key immediately so older caches are never re-queried
@@ -560,11 +527,9 @@ export class AppState {
         contribs: contribsRes.data ? contribs : this.data.contribs,
         loans: loansRes.data ? loans : this.data.loans,
         invs: invsRes.data ? invs : this.data.invs,
-        oneTimeInvs: Array.isArray(this.data.oneTimeInvs) ? this.data.oneTimeInvs : [],
         expenses: Array.isArray(this.data.expenses) ? this.data.expenses : [],
         expenseSettlements: Array.isArray(this.data.expenseSettlements) ? this.data.expenseSettlements : [],
-        expenseMembers: Array.isArray(this.data.expenseMembers) ? this.data.expenseMembers : [],
-        oneTimeMembers: Array.isArray(this.data.oneTimeMembers) ? this.data.oneTimeMembers : []
+        expenseMembers: Array.isArray(this.data.expenseMembers) ? this.data.expenseMembers : []
       };
 
       this.cloudStatus = 'synced';
@@ -1179,235 +1144,6 @@ export class AppState {
   }
 
   // =========================================================================
-  // ONE-TIME INVESTMENTS (FIXED DEPOSITS & CAPITAL GROWTH DEPOSITS)
-  // =========================================================================
-
-  async addOneTimeInvestment({ investorId, investorName, title, amount, interestRate, tenureMonths, startDate, status, notes }) {
-    if (!this.data.oneTimeInvs) this.data.oneTimeInvs = [];
-    
-    const numAmt = Number(amount);
-    const numRate = Number(interestRate !== undefined ? interestRate : 8.0);
-    const numTenure = Number(tenureMonths !== undefined ? tenureMonths : 12);
-    const invId = Date.now() + Math.floor(Math.random() * 1000);
-
-    const newInv = {
-      id: invId,
-      investorId: investorId ? Number(investorId) : null,
-      investorName: (investorName || '').trim() || 'Society Investor',
-      title: (title || '').trim() || 'One-Time Term Investment',
-      amount: numAmt,
-      interestRate: numRate,
-      tenureMonths: numTenure,
-      startDate: startDate || new Date().toISOString().slice(0, 10),
-      status: status || 'Active',
-      notes: (notes || '').trim()
-    };
-
-    this.data.oneTimeInvs.push(newInv);
-    this.save();
-
-    // Supabase sync (graceful)
-    const client = getSupabaseClient();
-    if (client) {
-      try {
-        await client.from('one_time_investments').insert([{
-          id: newInv.id,
-          investor_id: newInv.investorId,
-          investor_name: newInv.investorName,
-          title: newInv.title,
-          amount: newInv.amount,
-          interest_rate: newInv.interestRate,
-          tenure_months: newInv.tenureMonths,
-          start_date: newInv.startDate,
-          status: newInv.status,
-          notes: newInv.notes
-        }]);
-      } catch (err) {
-        console.warn('Supabase one_time_investments insert note:', err);
-      }
-    }
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_INVESTMENT_RECORDED',
-      targetType: 'one_time_investment',
-      targetId: newInv.id,
-      details: {
-        investorName: newInv.investorName,
-        title: newInv.title,
-        amount: newInv.amount,
-        rate: newInv.interestRate,
-        tenure: newInv.tenureMonths
-      }
-    });
-
-    return newInv;
-  }
-
-  async updateOneTimeInvestment(id, fields) {
-    if (!this.data.oneTimeInvs) this.data.oneTimeInvs = [];
-    const numId = Number(id);
-    const inv = this.data.oneTimeInvs.find(i => i.id === numId);
-    if (!inv) return null;
-
-    if (fields.investorId !== undefined) inv.investorId = fields.investorId ? Number(fields.investorId) : null;
-    if (fields.investorName !== undefined) inv.investorName = String(fields.investorName).trim();
-    if (fields.title !== undefined) inv.title = String(fields.title).trim();
-    if (fields.amount !== undefined) inv.amount = Number(fields.amount);
-    if (fields.interestRate !== undefined) inv.interestRate = Number(fields.interestRate);
-    if (fields.tenureMonths !== undefined) inv.tenureMonths = Number(fields.tenureMonths);
-    if (fields.startDate !== undefined) inv.startDate = fields.startDate;
-    if (fields.status !== undefined) inv.status = fields.status;
-    if (fields.notes !== undefined) inv.notes = String(fields.notes).trim();
-
-    this.save();
-
-    // Supabase sync
-    const client = getSupabaseClient();
-    if (client) {
-      try {
-        await client.from('one_time_investments').update({
-          investor_id: inv.investorId,
-          investor_name: inv.investorName,
-          title: inv.title,
-          amount: inv.amount,
-          interest_rate: inv.interestRate,
-          tenure_months: inv.tenureMonths,
-          start_date: inv.startDate,
-          status: inv.status,
-          notes: inv.notes
-        }).eq('id', numId);
-      } catch (err) {
-        console.warn('Supabase one_time_investments update note:', err);
-      }
-    }
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_INVESTMENT_UPDATED',
-      targetType: 'one_time_investment',
-      targetId: numId,
-      details: {
-        title: inv.title,
-        amount: inv.amount,
-        interestRate: inv.interestRate,
-        tenureMonths: inv.tenureMonths,
-        status: inv.status
-      }
-    });
-
-    return inv;
-  }
-
-  async deleteOneTimeInvestment(id) {
-    if (!this.data.oneTimeInvs) this.data.oneTimeInvs = [];
-    const numId = Number(id);
-    const inv = this.data.oneTimeInvs.find(i => Number(i.id) === numId);
-    this.data.oneTimeInvs = this.data.oneTimeInvs.filter(i => Number(i.id) !== numId);
-    this.save();
-
-    const client = getSupabaseClient();
-    if (client) {
-      try {
-        await client.from('one_time_investments').delete().eq('id', numId);
-      } catch (err) {
-        console.warn('Supabase one_time_investments delete note:', err);
-      }
-    }
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_INVESTMENT_DELETED',
-      targetType: 'one_time_investment',
-      targetId: numId,
-      details: inv ? { title: inv.title, amount: inv.amount, investorName: inv.investorName } : {}
-    });
-
-    return { success: true, message: 'One-time investment record removed.' };
-  }
-
-  getMemberOneTimeInvestments(memberId) {
-    if (!this.data.oneTimeInvs) return [];
-    const mId = Number(memberId);
-    return this.data.oneTimeInvs.filter(i => i.investorId === mId);
-  }
-
-  // =========================================================================
-  // DEDICATED ONE-TIME INVESTMENT MEMBERS / INVESTORS (INDEPENDENT TABLE)
-  // =========================================================================
-
-  getOneTimeMembers() {
-    if (!Array.isArray(this.data.oneTimeMembers)) {
-      this.data.oneTimeMembers = JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.oneTimeMembers));
-      this.save();
-    }
-    return this.data.oneTimeMembers;
-  }
-
-  async addOneTimeMember({ name, phone, email, notes }) {
-    if (!this.data.oneTimeMembers) this.data.oneTimeMembers = [];
-    const maxId = this.data.oneTimeMembers.reduce((m, item) => Math.max(m, item.id || 0), 0);
-    const newId = maxId + 1;
-    const newMember = {
-      id: newId,
-      name: (name || '').trim(),
-      phone: (phone || '').trim(),
-      email: (email || '').trim(),
-      notes: (notes || '').trim()
-    };
-    this.data.oneTimeMembers.push(newMember);
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_MEMBER_ADDED',
-      targetType: 'one_time_member',
-      targetId: newId,
-      details: { name: newMember.name, phone: newMember.phone }
-    });
-
-    return newMember;
-  }
-
-  async updateOneTimeMember(id, fields) {
-    if (!this.data.oneTimeMembers) this.data.oneTimeMembers = [];
-    const numId = Number(id);
-    const member = this.data.oneTimeMembers.find(m => m.id === numId);
-    if (!member) return null;
-
-    if (fields.name !== undefined) member.name = String(fields.name).trim();
-    if (fields.phone !== undefined) member.phone = String(fields.phone).trim();
-    if (fields.email !== undefined) member.email = String(fields.email).trim();
-    if (fields.notes !== undefined) member.notes = String(fields.notes).trim();
-
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_MEMBER_UPDATED',
-      targetType: 'one_time_member',
-      targetId: numId,
-      details: { name: member.name, fields }
-    });
-
-    return member;
-  }
-
-  async deleteOneTimeMember(id) {
-    if (!this.data.oneTimeMembers) this.data.oneTimeMembers = [];
-    const numId = Number(id);
-    const member = this.data.oneTimeMembers.find(m => Number(m.id) === numId);
-    if (!member) return { success: false, message: 'Investor member not found.' };
-
-    this.data.oneTimeMembers = this.data.oneTimeMembers.filter(m => Number(m.id) !== numId);
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'ONE_TIME_MEMBER_DELETED',
-      targetType: 'one_time_member',
-      targetId: numId,
-      details: { name: member.name }
-    });
-
-    return { success: true, message: `Removed "${member.name}" from one-time investments.` };
-  }
-
-  // =========================================================================
   // EXPENSE CALCULATOR & SPLITTER (FRIENDS GROUP - INDEPENDENT FROM SOCIETY)
   // =========================================================================
 
@@ -1876,11 +1612,9 @@ export class AppState {
       contribs: Array.isArray(backupData.contribs) ? backupData.contribs : [],
       loans: Array.isArray(backupData.loans) ? backupData.loans : [],
       invs: Array.isArray(backupData.invs) ? backupData.invs : [],
-      oneTimeInvs: Array.isArray(backupData.oneTimeInvs) ? backupData.oneTimeInvs : (this.data.oneTimeInvs || []),
       expenses: Array.isArray(backupData.expenses) ? backupData.expenses : (this.data.expenses || []),
       expenseSettlements: Array.isArray(backupData.expenseSettlements) ? backupData.expenseSettlements : (this.data.expenseSettlements || []),
-      expenseMembers: Array.isArray(backupData.expenseMembers) ? backupData.expenseMembers : (this.data.expenseMembers || INITIAL_SNAPSHOT.expenseMembers),
-      oneTimeMembers: Array.isArray(backupData.oneTimeMembers) ? backupData.oneTimeMembers : (this.data.oneTimeMembers || INITIAL_SNAPSHOT.oneTimeMembers)
+      expenseMembers: Array.isArray(backupData.expenseMembers) ? backupData.expenseMembers : (this.data.expenseMembers || INITIAL_SNAPSHOT.expenseMembers)
     };
 
     this.save();
