@@ -1444,12 +1444,16 @@ function renderOneTimeView() {
   const summary = calculateOneTimeInvestmentsSummary(state.data);
   const oneTimeInvs = (state.data.oneTimeInvs || []).slice().reverse();
   const currentMember = state.getCurrentMember();
+  const selectedMemberId = sessionStorage.getItem('sumukha_selected_onetime_member');
 
-  const memberOptionsHTML = (state.data.members || []).map(m => `
-    <option value="${m.id}" ${currentMember && currentMember.id === m.id ? 'selected' : ''}>
-      ${escapeHTML(m.name)}
-    </option>
-  `).join('');
+  const memberOptionsHTML = (state.data.members || []).map(m => {
+    const isSelected = selectedMemberId ? (Number(selectedMemberId) === m.id) : (currentMember && currentMember.id === m.id);
+    return `
+      <option value="${m.id}" ${isSelected ? 'selected' : ''}>
+        ${escapeHTML(m.name)}
+      </option>
+    `;
+  }).join('');
 
   return `
     <!-- Card 1: Add one-time investment (matching reference image) -->
@@ -1464,9 +1468,15 @@ function renderOneTimeView() {
       <form id="form-add-onetime" class="onetime-form">
         <div class="onetime-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
           <div class="form-group">
-            <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Member</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin: 0;">Member</label>
+              <button type="button" id="btn-add-onetime-member" class="btn-link" style="font-size: 12px; color: var(--green-primary, #0e563f); font-weight: 600; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline;">
+                ➕ Add New Member
+              </button>
+            </div>
             <select id="input-onetime-member" class="form-control" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
               ${memberOptionsHTML}
+              <option value="__NEW__">➕ Add New Member...</option>
             </select>
           </div>
           <div class="form-group">
@@ -1477,11 +1487,11 @@ function renderOneTimeView() {
           </div>
           <div class="form-group">
             <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Amount ₹</label>
-            <input type="number" id="input-onetime-amount" class="form-control" placeholder="Amount" min="1" step="1000" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+            <input type="number" id="input-onetime-amount" class="form-control" placeholder="Enter amount (e.g. 50000)" min="1" step="any" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);" required>
           </div>
           <div class="form-group">
             <label style="font-size: 13px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; display: block;">Interest % / month</label>
-            <input type="number" id="input-onetime-rate" class="form-control" value="1" min="0" step="0.1" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
+            <input type="number" id="input-onetime-rate" class="form-control" value="1" min="0" step="any" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14.5px; background: var(--surface); color: var(--text-main);">
           </div>
         </div>
 
@@ -1913,11 +1923,9 @@ function renderExpensesSplitterView() {
                   <button class="btn-sm btn-gold btn-edit-expense" data-id="${e.id}" title="Edit Expense">
                     ✏️ Edit
                   </button>
-                  ${isAdmin ? `
-                    <button class="btn-sm btn-danger btn-del-expense" data-id="${e.id}" title="Delete Expense (Admin only)" style="margin-left: 4px;">
-                      🗑️ Delete
-                    </button>
-                  ` : ''}
+                  <button class="btn-sm btn-danger btn-del-expense" data-id="${e.id}" title="Delete Expense" style="margin-left: 4px;">
+                    🗑️ Delete
+                  </button>
                 </td>
               </tr>
             `).join('') || '<tr><td colspan="7" style="text-align:center;">No expenses recorded yet</td></tr>'}
@@ -1949,7 +1957,7 @@ function renderExpensesSplitterView() {
               <th>Friend Name</th>
               <th>Contact Phone</th>
               <th>Email Address</th>
-              ${isAdmin ? '<th style="text-align: center;">Actions</th>' : ''}
+              <th style="text-align: center;">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -1959,13 +1967,11 @@ function renderExpensesSplitterView() {
                 <td><strong>${escapeHTML(m.name)}</strong></td>
                 <td>${escapeHTML(m.phone || '—')}</td>
                 <td>${escapeHTML(m.email || '—')}</td>
-                ${isAdmin ? `
-                  <td style="text-align: center;">
-                    <button class="btn-sm btn-danger btn-del-expense-member" data-id="${m.id}" data-name="${escapeHTML(m.name)}" title="Remove friend from expense calculator (Admin only)">
-                      🗑️ Delete
-                    </button>
-                  </td>
-                ` : ''}
+                <td style="text-align: center;">
+                  <button class="btn-sm btn-danger btn-del-expense-member" data-id="${m.id}" data-name="${escapeHTML(m.name)}" title="Remove friend from expense calculator">
+                    🗑️ Delete
+                  </button>
+                </td>
               </tr>
             `).join('')}
           </tbody>
@@ -2495,8 +2501,13 @@ function attachViewListeners() {
     onetimeForm.onsubmit = async (e) => {
       e.preventDefault();
       const memberId = $('input-onetime-member')?.value;
+      if (memberId === '__NEW__') {
+        openAddOneTimeMemberModal();
+        return;
+      }
       const monthInvested = $('input-onetime-month')?.value;
-      const amount = Number($('input-onetime-amount')?.value);
+      const rawAmt = $('input-onetime-amount')?.value;
+      const amount = Number(String(rawAmt || '').replace(/,/g, '').trim());
       const interestRate = Number($('input-onetime-rate')?.value || 1);
 
       if (!amount || amount <= 0) {
@@ -2519,6 +2530,7 @@ function attachViewListeners() {
           notes: `One-time investment in ${monthInvested}`
         });
 
+        sessionStorage.removeItem('sumukha_selected_onetime_member');
         showToast(`✅ One-time investment of ${formatCurrency(amount)} for ${memberName} recorded successfully!`, 'success');
         render();
       } catch (err) {
@@ -2526,6 +2538,16 @@ function attachViewListeners() {
       }
     };
   }
+
+  // One-time investment add new member buttons
+  $('btn-add-onetime-member')?.addEventListener('click', openAddOneTimeMemberModal);
+  $('input-onetime-member')?.addEventListener('change', (e) => {
+    if (e.target.value === '__NEW__') {
+      openAddOneTimeMemberModal();
+    } else {
+      sessionStorage.setItem('sumukha_selected_onetime_member', e.target.value);
+    }
+  });
 
   // One-time investment delete button listener
   document.querySelectorAll('.btn-del-onetime').forEach(btn => {
@@ -2838,11 +2860,79 @@ function openAddExpenseMemberModal() {
   };
 }
 
+function openAddOneTimeMemberModal() {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <div class="modal-title">➕ Add New Member for Investment</div>
+        <button class="modal-close-btn" id="btn-close-add-oti-mem">✕</button>
+      </div>
+
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
+        Register a new member to record one-time investments or monthly contributions. This member will sync across all views and devices.
+      </p>
+
+      <form id="form-add-oti-mem" onsubmit="return false;">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label style="font-size: 12.5px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: block;">Member Full Name *</label>
+          <input type="text" id="input-oti-m-name" placeholder="e.g. Ramesh Kumar" required style="width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; background: var(--surface); color: var(--text-main);">
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label style="font-size: 12.5px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: block;">Contact Phone (WhatsApp)</label>
+          <input type="tel" id="input-oti-m-phone" placeholder="e.g. 9876543210" style="width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; background: var(--surface); color: var(--text-main);">
+        </div>
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label style="font-size: 12.5px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: block;">Monthly Society Commitment (₹)</label>
+          <input type="number" id="input-oti-m-monthly" value="0" min="0" step="500" placeholder="0 if only one-time investor" style="width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; background: var(--surface); color: var(--text-main);">
+        </div>
+
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn-sm" id="btn-cancel-add-oti-mem" style="border: 1px solid var(--border); background: var(--surface); color: var(--text-main); padding: 8px 16px; border-radius: 6px; cursor: pointer;">Cancel</button>
+          <button type="button" class="btn-primary" id="btn-save-add-oti-mem" style="background: var(--green-primary, #0e563f); color: #fff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 600; cursor: pointer;">➕ Add Member</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+  modal.querySelector('#btn-close-add-oti-mem').onclick = close;
+  modal.querySelector('#btn-cancel-add-oti-mem').onclick = close;
+
+  modal.querySelector('#btn-save-add-oti-mem').onclick = async () => {
+    const name = modal.querySelector('#input-oti-m-name').value.trim();
+    const phone = modal.querySelector('#input-oti-m-phone').value.trim();
+    const monthlyVal = Number(modal.querySelector('#input-oti-m-monthly').value);
+    const monthly = isNaN(monthlyVal) ? 0 : monthlyVal;
+
+    if (!name) {
+      showToast('Please enter member full name.', 'warning');
+      return;
+    }
+
+    try {
+      const btn = modal.querySelector('#btn-save-add-oti-mem');
+      if (btn) btn.textContent = 'Saving...';
+      const newM = await state.addMember({
+        name,
+        phone,
+        monthly,
+        email: `${name.toLowerCase().replace(/\s+/g, '')}@sumukha.coop`
+      });
+      sessionStorage.setItem('sumukha_selected_onetime_member', String(newM.id));
+      close();
+      showToast(`Member "${newM.name}" added successfully and synced to cloud!`, 'success');
+      render();
+    } catch (err) {
+      showToast('Failed to add member: ' + (err.message || 'Unknown error'), 'error');
+    }
+  };
+}
+
 function handleDeleteExpenseMember(id, name) {
-  if (!state.isAdmin()) {
-    showToast('Permission denied: Only administrators can remove friends from expense calculator.', 'error');
-    return;
-  }
   const numId = Number(id);
   showConfirmModal({
     title: 'Remove Friend from Expense Calculator',
@@ -2908,10 +2998,6 @@ async function handleAddExpense() {
 }
 
 function handleDeleteExpense(id) {
-  if (!state.isAdmin()) {
-    showToast('Permission denied: Only administrators can delete expense records.', 'error');
-    return;
-  }
   const numId = Number(id);
   const exp = (state.data.expenses || []).find(e => Number(e.id) === numId);
   const expTitle = exp ? exp.title : 'this expense record';
@@ -3468,7 +3554,6 @@ function openEditMemberModal(memberId) {
 }
 
 function openAddMemberModal() {
-  if (!state.isAdmin()) return alert('Access restricted to administrators.');
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   const newId = Math.max(...state.data.members.map(m => m.id), 0) + 1;

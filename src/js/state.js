@@ -416,13 +416,15 @@ export class AppState {
     }
 
     try {
-      const [membersRes, contribsRes, loansRes, repsRes, invsRes, auditRes] = await Promise.all([
+      const [membersRes, contribsRes, loansRes, repsRes, invsRes, auditRes, expensesRes, settlementsRes] = await Promise.all([
         client.from('members').select('*').order('id', { ascending: true }),
         client.from('contributions').select('*').order('id', { ascending: true }),
         client.from('loans').select('*').order('id', { ascending: true }),
         client.from('loan_repayments').select('*').order('id', { ascending: true }),
         client.from('investments').select('*').order('id', { ascending: true }),
-        client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200)
+        client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200),
+        client.from('expenses').select('*').order('id', { ascending: true }),
+        client.from('expense_settlements').select('*').order('id', { ascending: true })
       ]);
 
       if (membersRes.error) throw membersRes.error;
@@ -458,7 +460,7 @@ export class AppState {
           name: m.name,
           email: m.email || '',
           phone: m.phone || '',
-          monthly: Number(m.monthly_commitment || 5000),
+          monthly: Number(m.monthly_commitment !== undefined ? m.monthly_commitment : 5000),
           is_admin: isAdmin,
           password: password || undefined,
           is_active: m.is_active !== false
@@ -492,16 +494,57 @@ export class AppState {
         };
       });
 
-      // Transform Investments
-      const invs = (invsRes.data || []).map(i => ({
-        id: Number(i.id),
-        name: i.name,
-        type: i.type,
-        cost: Number(i.cost_amount),
-        val: Number(i.current_value),
-        value: Number(i.current_value),
-        date: i.purchase_date
-      }));
+      // Transform Investments & Extract Cloud One-Time Investments
+      const regularInvs = [];
+      const cloudOneTimeInvs = [];
+
+      (invsRes.data || []).forEach(i => {
+        if (i.name && i.name.startsWith('OTI::')) {
+          const parts = i.name.split('::');
+          cloudOneTimeInvs.push({
+            id: Number(i.id),
+            investorId: parts[1] ? Number(parts[1]) : null,
+            investorName: parts[2] || 'Member',
+            monthInvested: parts[3] || String(i.purchase_date).substring(0, 7),
+            interestRate: Number(parts[4] || 1.0),
+            amount: Number(i.cost_amount),
+            date: i.purchase_date,
+            notes: ''
+          });
+        } else {
+          regularInvs.push({
+            id: Number(i.id),
+            name: i.name,
+            type: i.type,
+            cost: Number(i.cost_amount),
+            val: Number(i.current_value),
+            value: Number(i.current_value),
+            date: i.purchase_date
+          });
+        }
+      });
+
+      // Also try fetching from one_time_investments table if available
+      try {
+        const oneTimeRes = await client.from('one_time_investments').select('*').order('id', { ascending: true });
+        if (oneTimeRes && Array.isArray(oneTimeRes.data)) {
+          oneTimeRes.data.forEach(oti => {
+            const otiId = Number(oti.id);
+            if (!cloudOneTimeInvs.some(x => x.id === otiId)) {
+              cloudOneTimeInvs.push({
+                id: otiId,
+                investorId: oti.investor_id ? Number(oti.investor_id) : null,
+                investorName: oti.investor_name || 'Member',
+                amount: Number(oti.amount),
+                interestRate: Number(oti.interest_rate !== undefined ? oti.interest_rate : 1.0),
+                monthInvested: oti.start_date ? String(oti.start_date).substring(0, 7) : new Date().toISOString().slice(0, 7),
+                date: oti.start_date || new Date().toISOString().slice(0, 10),
+                notes: oti.notes || ''
+              });
+            }
+          });
+        }
+      } catch (err) {}
 
       // Update Audit Logs if table exists in Supabase
       if (auditRes && Array.isArray(auditRes.data) && auditRes.data.length > 0) {
@@ -519,43 +562,65 @@ export class AppState {
         this.saveAuditLogs();
       }
 
-      // Fetch One-Time Investments from Supabase (graceful)
-      let oneTimeInvs = [];
-      try {
-        const oneTimeRes = await client.from('one_time_investments').select('*').order('id', { ascending: true });
-        if (oneTimeRes && Array.isArray(oneTimeRes.data)) {
-          oneTimeInvs = oneTimeRes.data.map(oti => ({
-            id: Number(oti.id),
-            investorId: oti.investor_id ? Number(oti.investor_id) : null,
-            investorName: oti.investor_name || 'Member',
-            amount: Number(oti.amount),
-            interestRate: Number(oti.interest_rate !== undefined ? oti.interest_rate : 1.0),
-            monthInvested: oti.start_date ? String(oti.start_date).substring(0, 7) : new Date().toISOString().slice(0, 7),
-            date: oti.start_date || new Date().toISOString().slice(0, 10),
-            notes: oti.notes || ''
-          }));
-        }
-      } catch (err) {
-        console.warn('Supabase one_time_investments fetch notice:', err);
+      // Transform Expenses from Supabase
+      let expenses = [];
+      if (expensesRes && !expensesRes.error && Array.isArray(expensesRes.data)) {
+        expenses = expensesRes.data.map(e => ({
+          id: Number(e.id),
+          title: e.title,
+          amount: Number(e.amount),
+          date: e.expense_date,
+          category: e.category || 'General',
+          paidById: e.paid_by_id ? Number(e.paid_by_id) : null,
+          paidByName: e.paid_by_name || 'Friend',
+          splitType: e.split_type || 'equal',
+          participants: Array.isArray(e.participants) ? e.participants.map(Number) : [],
+          splitDetails: e.split_details || {},
+          notes: e.notes || '',
+          createdBy: { id: e.paid_by_id, name: e.paid_by_name }
+        }));
+      } else if (Array.isArray(this.data.expenses)) {
+        expenses = this.data.expenses;
+      }
+
+      // Transform Settlements from Supabase
+      let settlements = [];
+      if (settlementsRes && !settlementsRes.error && Array.isArray(settlementsRes.data)) {
+        settlements = settlementsRes.data.map(s => ({
+          id: Number(s.id),
+          fromId: s.from_member_id ? Number(s.from_member_id) : null,
+          fromName: s.from_member_name || 'Member',
+          toId: s.to_member_id ? Number(s.to_member_id) : null,
+          toName: s.to_member_name || 'Member',
+          amount: Number(s.amount),
+          date: s.settlement_date,
+          notes: s.notes || ''
+        }));
+      } else if (Array.isArray(this.data.expenseSettlements)) {
+        settlements = this.data.expenseSettlements;
       }
 
       const monthlyDefault = Number(localStorage.getItem('sumukha_monthly_default')) || this.data.monthly || 10000;
+
+      // Merge One-Time Investments
+      const finalOneTimeInvs = cloudOneTimeInvs.length > 0 ? cloudOneTimeInvs : (Array.isArray(this.data.oneTimeInvs) ? this.data.oneTimeInvs : []);
 
       this.data = {
         monthly: monthlyDefault,
         members: members.length > 0 ? members : this.data.members,
         contribs: contribsRes.data ? contribs : this.data.contribs,
         loans: loansRes.data ? loans : this.data.loans,
-        invs: invsRes.data ? invs : this.data.invs,
-        oneTimeInvs: oneTimeInvs.length > 0 ? oneTimeInvs : (Array.isArray(this.data.oneTimeInvs) ? this.data.oneTimeInvs : []),
-        expenses: Array.isArray(this.data.expenses) ? this.data.expenses : [],
-        expenseSettlements: Array.isArray(this.data.expenseSettlements) ? this.data.expenseSettlements : [],
-        expenseMembers: Array.isArray(this.data.expenseMembers) ? this.data.expenseMembers : []
+        invs: regularInvs,
+        oneTimeInvs: finalOneTimeInvs,
+        expenses: expenses,
+        expenseSettlements: settlements,
+        expenseMembers: members.length > 0 ? members : (this.data.expenseMembers || [])
       };
 
       this.cloudStatus = 'synced';
       this.lastSyncedAt = new Date();
       this.save();
+      this.notify();
 
       // Ensure Realtime channel is initialized
       this.initRealtimeSync();
@@ -1213,9 +1278,22 @@ export class AppState {
     this.data.oneTimeInvs.push(newInv);
     this.save();
 
-    // Supabase sync (graceful)
+    // Supabase sync (dual persistence: investments table with OTI prefix and one_time_investments table)
     const client = getSupabaseClient();
     if (client) {
+      try {
+        await client.from('investments').insert([{
+          id: newInv.id,
+          name: `OTI::${newInv.investorId || ''}::${newInv.investorName}::${newInv.monthInvested}::${newInv.interestRate}`,
+          type: 'FD',
+          cost_amount: newInv.amount,
+          current_value: newInv.amount,
+          purchase_date: newInv.date
+        }]);
+      } catch (err) {
+        console.warn('Supabase investments OTI insert note:', err);
+      }
+
       try {
         await client.from('one_time_investments').insert([{
           id: newInv.id,
@@ -1230,7 +1308,7 @@ export class AppState {
           notes: newInv.notes
         }]);
       } catch (err) {
-        console.warn('Supabase one_time_investments insert note:', err);
+        // Fallback gracefully if separate table not created
       }
     }
 
@@ -1260,9 +1338,14 @@ export class AppState {
     const client = getSupabaseClient();
     if (client) {
       try {
+        await client.from('investments').delete().eq('id', numId);
+      } catch (err) {
+        console.warn('Supabase investments delete note:', err);
+      }
+      try {
         await client.from('one_time_investments').delete().eq('id', numId);
       } catch (err) {
-        console.warn('Supabase one_time_investments delete note:', err);
+        // Fallback gracefully
       }
     }
 
@@ -1284,10 +1367,13 @@ export class AppState {
   }
 
   // =========================================================================
-  // EXPENSE CALCULATOR & SPLITTER (FRIENDS GROUP - INDEPENDENT FROM SOCIETY)
+  // EXPENSE CALCULATOR & SPLITTER (MULTI-USER REALTIME CLOUD SYNC)
   // =========================================================================
 
   getExpenseMembers() {
+    if (Array.isArray(this.data.members) && this.data.members.length > 0) {
+      return this.data.members;
+    }
     if (!Array.isArray(this.data.expenseMembers)) {
       this.data.expenseMembers = JSON.parse(JSON.stringify(INITIAL_SNAPSHOT.expenseMembers));
       this.save();
@@ -1296,69 +1382,22 @@ export class AppState {
   }
 
   async addExpenseMember({ name, phone, email, notes }) {
-    if (!this.data.expenseMembers) this.data.expenseMembers = [];
-    const maxId = this.data.expenseMembers.reduce((m, item) => Math.max(m, item.id || 0), 0);
-    const newId = maxId + 1;
-    const newMember = {
-      id: newId,
-      name: (name || '').trim(),
-      phone: (phone || '').trim(),
-      email: (email || '').trim(),
-      notes: (notes || '').trim()
-    };
-    this.data.expenseMembers.push(newMember);
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'EXPENSE_MEMBER_ADDED',
-      targetType: 'expense_member',
-      targetId: newId,
-      details: { name: newMember.name, phone: newMember.phone }
+    // Unify expense members with members so that any friend/member added syncs to Supabase cloud
+    const newMember = await this.addMember({
+      name,
+      phone,
+      email,
+      monthly: 0
     });
-
     return newMember;
   }
 
   async updateExpenseMember(id, fields) {
-    if (!this.data.expenseMembers) this.data.expenseMembers = [];
-    const numId = Number(id);
-    const member = this.data.expenseMembers.find(m => m.id === numId);
-    if (!member) return null;
-
-    if (fields.name !== undefined) member.name = String(fields.name).trim();
-    if (fields.phone !== undefined) member.phone = String(fields.phone).trim();
-    if (fields.email !== undefined) member.email = String(fields.email).trim();
-    if (fields.notes !== undefined) member.notes = String(fields.notes).trim();
-
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'EXPENSE_MEMBER_UPDATED',
-      targetType: 'expense_member',
-      targetId: numId,
-      details: { name: member.name, fields }
-    });
-
-    return member;
+    return await this.updateMember(id, fields);
   }
 
   async deleteExpenseMember(id) {
-    if (!this.data.expenseMembers) this.data.expenseMembers = [];
-    const numId = Number(id);
-    const member = this.data.expenseMembers.find(m => Number(m.id) === numId);
-    if (!member) return { success: false, message: 'Expense member not found.' };
-
-    this.data.expenseMembers = this.data.expenseMembers.filter(m => Number(m.id) !== numId);
-    this.save();
-
-    await this.recordAuditLog({
-      action: 'EXPENSE_MEMBER_DELETED',
-      targetType: 'expense_member',
-      targetId: numId,
-      details: { name: member.name }
-    });
-
-    return { success: true, message: `Removed "${member.name}" from expense calculator.` };
+    return await this.deleteMember(id);
   }
 
   async addExpense({ title, amount, date, category, paidById, paidByName, splitType, participants, splitDetails, notes, createdBy }) {
@@ -1583,13 +1622,13 @@ export class AppState {
   // =========================================================================
 
   async addMember(member) {
-    const newId = Math.max(...this.data.members.map(m => m.id), 0) + 1;
+    const newId = Math.max(...(this.data.members || []).map(m => m.id), 0) + 1;
     const newMember = {
       id: newId,
       name: member.name.trim(),
       email: (member.email || '').trim(),
       phone: (member.phone || '').trim(),
-      monthly: Number(member.monthly) || 5000,
+      monthly: member.monthly !== undefined ? Number(member.monthly) : 5000,
       is_admin: Boolean(member.is_admin),
       password: member.password ? member.password.trim() : undefined,
       is_active: true
@@ -1625,6 +1664,7 @@ export class AppState {
       details: { name: newMember.name, monthly: newMember.monthly, isAdmin: newMember.is_admin }
     });
 
+    this.notify();
     return newMember;
   }
 
