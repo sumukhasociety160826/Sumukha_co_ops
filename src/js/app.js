@@ -575,6 +575,11 @@ function renderDashboardView() {
 function renderMembersView() {
   const isAdmin = state.isAdmin();
   const members = state.data.members || [];
+  const oneTimeInvs = state.data.oneTimeInvs || [];
+  const oneTimeSummary = calculateOneTimeInvestmentsSummary(state.data);
+
+  const totalMonthlyCommitment = members.reduce((sum, m) => sum + getMemberCommitment(m, state.data.monthly), 0);
+  const totalOneTimeInvested = oneTimeSummary.totalInvested;
 
   return `
     <div class="panel">
@@ -603,12 +608,23 @@ function renderMembersView() {
               <th>Email Address</th>
               <th>Contact Phone</th>
               <th class="t-right">Monthly Commitment (₹)</th>
+              <th class="t-right">One-Time Investment (₹)</th>
               <th>Role</th>
               ${isAdmin ? '<th style="text-align: center;">Actions</th>' : ''}
             </tr>
           </thead>
           <tbody>
             ${members.map(m => {
+              const memberInvs = oneTimeInvs.filter(inv =>
+                (inv.investorId && Number(inv.investorId) === m.id) ||
+                (inv.investorName && inv.investorName.trim().toLowerCase() === m.name.trim().toLowerCase())
+              );
+              const otiAmount = memberInvs.reduce((sum, inv) => sum + Number(inv.amount || 0), 0);
+              const memberCalcList = memberInvs.map(inv => calculateOneTimeInvestment(inv));
+              const memberTotalInterest = memberCalcList.reduce((sum, c) => sum + c.interestEarned, 0);
+              const memberTotalValue = otiAmount + memberTotalInterest;
+              const memberCommitment = getMemberCommitment(m, state.data.monthly);
+
               return `
                 <tr>
                   <td>${m.id}</td>
@@ -618,7 +634,13 @@ function renderMembersView() {
                   <td>${escapeHTML(m.email || '—')}</td>
                   <td>${escapeHTML(m.phone || '—')}</td>
                   <td class="t-right">
-                    <strong>${formatCurrency(getMemberCommitment(m, state.data.monthly))}</strong>
+                    <strong>${formatCurrency(memberCommitment)}</strong>
+                  </td>
+                  <td class="t-right" ${memberTotalInterest > 0 ? `title="Principal: ${formatCurrency(otiAmount)} | Interest so far: ${formatCurrency(memberTotalInterest)} | Current total value: ${formatCurrency(memberTotalValue)}"` : ''}>
+                    ${otiAmount > 0
+                      ? `<strong style="color: var(--green-primary, #0e563f); font-size: 14.5px;">${formatCurrency(otiAmount)}</strong>
+                         ${memberTotalInterest > 0 ? `<div style="font-size: 11px; color: var(--emerald-text, #059669); font-weight: 600; margin-top: 1px;">+${formatCurrency(memberTotalInterest)} int</div>` : ''}`
+                      : `<span style="color: var(--text-dim);">—</span>`}
                   </td>
                   <td>
                     <span class="badge ${(isAdmin && m.is_admin) ? 'badge-ok' : 'badge-neutral'}">
@@ -641,6 +663,20 @@ function renderMembersView() {
               `;
             }).join('')}
           </tbody>
+          <tfoot>
+            <tr style="background: var(--surface-subtle); font-weight: 700; border-top: 2px solid var(--border);">
+              <td colspan="4" style="text-align: right; text-transform: uppercase; letter-spacing: 0.05em; font-size: 11.5px; color: var(--text-dim);">
+                Total
+              </td>
+              <td class="t-right" style="color: var(--gold-main); font-weight: 800;">
+                ${formatCurrency(totalMonthlyCommitment)}
+              </td>
+              <td class="t-right" style="color: var(--green-primary, #0e563f); font-weight: 800;">
+                ${formatCurrency(totalOneTimeInvested)}
+              </td>
+              <td colspan="${isAdmin ? 2 : 1}"></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
